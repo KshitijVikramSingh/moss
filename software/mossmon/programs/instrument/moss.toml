@@ -1,0 +1,4 @@
+[build]
+root = "instrument.masm"
+output = "build"
+emit = ["mdsk", "sym"]

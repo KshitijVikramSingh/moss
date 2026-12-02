@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0xM0SS memory map — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>0xM0SS memory map</h1>
+<p><code>STB R2</code> puts the low byte of R14 on the bus. R2 tells the machine who receives it. At <code>4000</code> the byte stays in RAM. At <code>8400</code> it changes the display flags. At <code>D000</code> it enters UART 0’s transmit queue if there is room.</p>
+<h2 id="address-space">Address space</h2>
+<p>All ranges below are hexadecimal and inclusive. The standard machine has 64 KiB of address space, with 40 KiB of RAM in five 8 KiB banks.</p>
+<table><thead><tr><th>Range</th><th>What answers</th></tr></thead><tbody>
+<tr><td><code>0000–7FFF</code></td><td>Four consecutive RAM banks starting at 0000, 2000, 4000 and 6000.</td></tr>
+<tr><td><code>8000–87FF</code></td><td>Video display unit (VDU). Character map and display registers.</td></tr>
+<tr><td><code>8800–8FFF</code></td><td>Unmapped.</td></tr>
+<tr><td><code>9000–9007</code></td><td>Scanout timing and control.</td></tr>
+<tr><td><code>9008–BFFF</code></td><td>Unmapped.</td></tr>
+<tr><td><code>C000–C7FF</code></td><td>2 KiB boot ROM when fitted. Reset starts at C000. The bus ignores writes.</td></tr>
+<tr><td><code>C800–CFFF</code></td><td>Unmapped.</td></tr>
+<tr><td><code>D000–D002</code></td><td>UART 0. The default machine connects the serial disk drive here.</td></tr>
+<tr><td><code>D003–D004</code></td><td>Keyboard.</td></tr>
+<tr><td><code>D005–D007</code></td><td>Unmapped.</td></tr>
+<tr><td><code>D008–D00A</code></td><td>UART 1. The default machine connects the terminal here.</td></tr>
+<tr><td><code>D00B–D00F</code></td><td>Unmapped.</td></tr>
+<tr><td><code>D010–D012</code></td><td>Square-wave beeper.</td></tr>
+<tr><td><code>D013–DFFF</code></td><td>Unmapped.</td></tr>
+<tr><td><code>E000–FFFF</code></td><td>Fifth RAM bank. Its final 16 bytes hold eight writable big-endian handler addresses. A cleared slot points to 0000. See <a href="isa.html#interrupts">interrupt entry and return</a>.</td></tr>
+</tbody></table>
+<h2 id="unclaimed">When no device answers</h2>
+<p>The eight data lines are pulled high. When no device drives a read, each bit reads as one (<code>FF</code>). A write to an unclaimed address is discarded. Try <kbd>D 8800</kbd> in MOSSMON to see sixteen <code>FF</code> bytes. A debugger snapshot shows the same values. Instruction fetch follows the same rule, so fetching an opcode at 8800 takes the CPU’s illegal-instruction path.</p>
+<p>A word transfer performs two independent byte transfers, high byte first. The address after FFFF wraps to 0000. A word read at <code>D007</code> reads <code>FF</code> from the gap, then consumes a byte from UART 1 at <code>D008</code> if one is waiting. With <code>42</code> queued, the result is <code>FF42</code>. A debugger snapshot of those addresses preserves the queued byte.</p>
+<h2 id="device-registers">Device registers</h2>
+<table><thead><tr><th>Address</th><th>Guest-visible behavior</th></tr></thead><tbody>
+<tr><td><code>8000–83FF</code></td><td>One glyph code per cell in a 32 × 32 map. The top-left 30 × 30 cells are visible. The font ROM is internal to the VDU.</td></tr>
+<tr><td><code>8400</code></td><td>Display flags. Bits 0, 1 and 2 enable text, cursor and cursor blink respectively.</td></tr>
+<tr><td><code>8401–8402</code></td><td>Cursor column, then row. The rest of the VDU bank through 87FF has no assigned display function.</td></tr>
+<tr><td><code>9000–9001</code></td><td>Scanout control and horizontal interrupt line selection. Control bit 2 suspends scanout. Bit 0 requests a horizontal blank interrupt on the selected line. Bit 1 requests a vertical blank interrupt at the start of line 240. Their vector slots are FFF2 and FFF4 respectively.</td></tr>
+<tr><td><code>9002</code></td><td>Status. Bit 0 indicates horizontal blank, bit 1 vertical blank, bit 2 active picture. Snake polls bit 1.</td></tr>
+<tr><td><code>9004–9005</code></td><td>Current scanline as a 16-bit word. 9003 and 9006–9007 have no assigned timing function.</td></tr>
+<tr><td><code>D000 / D008</code></td><td>UART data. Reading removes the oldest received byte, or returns zero if empty. Writing queues one outgoing byte if space is available.</td></tr>
+<tr><td><code>D001 / D009</code></td><td>UART status. Bit 0 means receive data available, bit 1 means transmit space available, bit 2 records receive overflow. Writing zero clears overflow.</td></tr>
+<tr><td><code>D002 / D00A</code></td><td>UART control placeholders. Read as zero and ignore writes.</td></tr>
+<tr><td><code>D003–D004</code></td><td>Read D003 to consume a keyboard transition. At D004 bit 0 means data ready and bit 1 records overflow.</td></tr>
+<tr><td><code>D010–D011</code></td><td>Square-wave half-period in machine ticks, high byte first.</td></tr>
+<tr><td><code>D012</code></td><td>Sound gate in bit 0. A value of 1 enables the tone when the half-period is nonzero.</td></tr>
+</tbody></table>
+<p>Disk sectors have their own numbering. The firmware sends a read request through UART 0 and receives the sector bytes through that same port. Disconnecting the drive leaves the UART registers on the bus. Follow the sector request on the <a href="wiring.html">machine wiring sheet</a>.</p>
+<h2 id="where-a-program-can-load">Where a program can load</h2>
+<p>The boot ROM can place a disk’s records in <code>0000–6FFF</code> or <code>E000–FFFF</code>. Each record must fit within one of those ranges. Once MOSSMON is running, its <code>L</code> command accepts records in <code>2200–6FFF</code>. This leaves room below 2200 for the monitor itself, including GETCHAR at 0F00, PUTCHAR at 0F03, POLLCHAR at 0F06, the command buffer at 1000 and the banner at 2000. Echo’s entry at 3000 and Keyboard’s at 3400 are choices made by those programs.</p>
+<p>The CPU stack grows down through <code>7000–7FFF</code>. R7 starts at 7FFE. An ordinary call subtracts two and writes its return address at 7FFC. A bootable disk can use the high RAM bank at E000. MOSSMON reserves its disk loads for the lower application range.</p>
+<p>To see a mapped write on screen, try the <a href="../how-moss-works/screen.html">character-cell experiment</a>. For device input, remember that MOSSMON’s <code>D</code> command reads 16 consecutive bytes from the live bus. Each read of a keyboard or UART data register can consume queued input.</p>
+</main>
+</body></html>

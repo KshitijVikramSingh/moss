@@ -1,0 +1,4 @@
+[build]
+root = "postcard.masm"
+output = "build"
+emit = ["mdsk", "sym"]

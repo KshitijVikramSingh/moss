@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build and launch from a checkout — 0xM0SS Manual</title><link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Build and launch from a checkout</h1>
+<p>From the 0xM0SS repository root on Apple silicon macOS, use a Rust toolchain supporting edition 2024, Bun, Node.js with npm, and the macOS command-line tools. On a fresh checkout, build the VM, firmware and examples first. Then build the desktop frontend and package its two entry points.</p><pre>scripts/build-machine.sh
+(cd studio &amp;&amp; npm ci &amp;&amp; npm run build)
+scripts/package-studio-mac.sh "target/checkpoint/0xM0SS Studio.app"
+scripts/package-studio-mac.sh target/checkpoint/vm target/checkpoint/0xM0SS.app
+./moss</pre><p>The packaging commands require fresh output paths. The plain launcher starts the machine with the monitor disk inserted, UART 1 terminal connected, and its screen open. Wait for <samp>0xM0SS READY</samp> and the prompt. In another shell, <code>./moss studio</code> opens the project picker. Use <code>./moss studio --folder software/postcard</code> to edit that checkout project in place.</p>
+<h2 id="launcher">Choose a machine configuration</h2><table><thead><tr><th scope="col">Invocation</th><th scope="col">What starts</th></tr></thead><tbody>
+<tr><td><code>./moss --mute</code></td><td>The default screen and monitor setup, muted.</td></tr>
+<tr><td><code>./moss --disk disks/postcard/postcard.mdsk --run --screen</code></td><td>Run with the selected disk and a screen. Add --terminal for UART 1.</td></tr>
+<tr><td><code>./moss --drive --screen</code></td><td>Start paused with a connected empty drive. With explicit flags, omit --run to start paused and omit --screen to run headless.</td></tr>
+<tr><td><code>./moss --drive --run --socket /tmp/my-moss.sock</code></td><td>Run headless with an empty drive and listen on a named Unix socket. Omit both --drive and --disk for an unplugged UART 0.</td></tr>
+<tr><td><code>./moss --attach /tmp/my-moss.sock</code></td><td>From a second shell, open the screen for that machine. One frontend can connect at a time.</td></tr>
+<tr><td><code>./moss --help</code></td><td>Show VM, build and Studio options. Ctrl-C ends a foreground VM.</td></tr></tbody></table><h2 id="editors">Use another editor</h2><p>From the checkout, launch VS Code with the bundled 0xM0SS Assembly grammar. Use <code>codium</code> in place of <code>code</code> for VSCodium.</p><pre>code --extensionDevelopmentPath=&quot;$PWD/editors/vscode&quot; software/mossmon/mossmon.masm</pre><p>For Zed, install Bun, Git and Tree-sitter CLI 0.25.10, then run <code>bun editors/zed/prepare.ts</code>. In Zed choose <strong>zed: install dev extension</strong> and select <code>target/zed-moss16/extension</code>. The checkout’s <code>editors/README.md</code> covers extension packaging and file associations.</p>
+</main>
+</body></html>

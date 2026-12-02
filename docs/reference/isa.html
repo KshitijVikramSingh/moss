@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0xM0SS ISA cheat sheet — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>0xM0SS ISA cheat sheet</h1>
+<p>To decode a debugger row, find its first byte below. Each token in the Bytes column occupies one byte. For example, <code>43 02</code> means <code>STB R2</code>. R2 holds the address and R14 supplies the byte.</p>
+<h2 id="programmer">CPU programmer’s card</h2><table><thead><tr><th scope="col">Look up</th><th scope="col">Rule</th></tr></thead><tbody>
+<tr><td>Registers</td><td>16-bit R0–R15. R0 is writable. R7 is the stack pointer. R14 supplies store data and receives loads. R15 reads zero and discards writes. R1 receives a software interrupt argument or fault code.</td></tr>
+<tr><td>Bus and operands</td><td>Words and absolute addresses use high byte first. Register fields occupy one byte. Immediate n is an unsigned byte, displacement k a signed byte (−128…127). Byte loads zero-extend into R14.</td></tr>
+<tr><td>Comparison</td><td>CMP and CMPI compare unsigned values. Conditional branches use the last comparison. Arithmetic preserves it. Addition, subtraction and negation wrap at 16 bits. Shift counts range from 0 to 15.</td></tr>
+<tr><td>Branches</td><td>Relative targets use the address following the instruction plus a signed byte. A label can supply the target. JMP uses an absolute address.</td></tr>
+<tr><td>Stack and return</td><td>R7 starts at 7FFE. PUSH, CALL and JAL subtract two before writing a word. RET pops a return PC. RTI restores the <a href="#interrupts">interrupt frame</a>.</td></tr></tbody></table><h2 id="control">Control</h2>
+<table><thead><tr><th>Assembly</th><th>Bytes</th><th>Effect</th></tr></thead><tbody>
+<tr id="op-nop"><td><code>NOP</code></td><td><code>00</code></td><td>Advance to the next instruction.</td></tr>
+<tr id="op-halt"><td><code>HALT</code></td><td><code>01</code></td><td>Halt the CPU.</td></tr>
+<tr id="op-ret"><td><code>RET</code></td><td><code>02</code></td><td>Pop the return PC.</td></tr>
+<tr id="op-rti"><td><code>RTI</code></td><td><code>03</code></td><td>Return from an interrupt frame. See implementation notes.</td></tr>
+</tbody></table>
+<h2 id="unary-operations">Unary operations</h2>
+<table><thead><tr><th>Assembly</th><th>Bytes</th><th>Effect</th></tr></thead><tbody>
+<tr id="op-not"><td><code>NOT r</code></td><td><code>10 r</code></td><td>Invert every bit of r.</td></tr>
+<tr id="op-neg"><td><code>NEG r</code></td><td><code>11 r</code></td><td>Negate r.</td></tr>
+<tr id="op-inc"><td><code>INC r</code></td><td><code>12 r</code></td><td>Increment r.</td></tr>
+<tr id="op-dec"><td><code>DEC r</code></td><td><code>13 r</code></td><td>Decrement r.</td></tr>
+</tbody></table>
+<h2 id="register-operations">Register operations</h2>
+<table><thead><tr><th>Assembly</th><th>Bytes</th><th>Effect</th></tr></thead><tbody>
+<tr id="op-mov"><td><code>MOV d, s</code></td><td><code>20 d s</code></td><td>d ← s</td></tr>
+<tr id="op-cmp"><td><code>CMP d, s</code></td><td><code>21 d s</code></td><td>Compare d with s (unsigned).</td></tr>
+<tr id="op-add"><td><code>ADD d, s</code></td><td><code>22 d s</code></td><td>d ← d + s</td></tr>
+<tr id="op-sub"><td><code>SUB d, s</code></td><td><code>23 d s</code></td><td>d ← d − s</td></tr>
+<tr id="op-and"><td><code>AND d, s</code></td><td><code>24 d s</code></td><td>d ← d AND s</td></tr>
+<tr id="op-or"><td><code>OR d, s</code></td><td><code>25 d s</code></td><td>d ← d OR s</td></tr>
+<tr id="op-xor"><td><code>XOR d, s</code></td><td><code>26 d s</code></td><td>d ← d XOR s</td></tr>
+<tr id="op-shl"><td><code>SHL d, s</code></td><td><code>27 d s</code></td><td>Shift d left by s bits.</td></tr>
+<tr id="op-shr"><td><code>SHR d, s</code></td><td><code>28 d s</code></td><td>Shift d right by s bits, filling with zeros.</td></tr>
+</tbody></table>
+<h2 id="immediate-operations">Immediate operations</h2>
+<table><thead><tr><th>Assembly</th><th>Bytes</th><th>Effect</th></tr></thead><tbody>
+<tr id="op-movi"><td><code>MOVI d, n</code></td><td><code>30 d n</code></td><td>d ← n</td></tr>
+<tr id="op-cmpi"><td><code>CMPI d, n</code></td><td><code>31 d n</code></td><td>Compare d with n (unsigned).</td></tr>
+<tr id="op-addi"><td><code>ADDI d, n</code></td><td><code>32 d n</code></td><td>d ← d + n</td></tr>
+<tr id="op-subi"><td><code>SUBI d, n</code></td><td><code>33 d n</code></td><td>d ← d − n</td></tr>
+<tr id="op-andi"><td><code>ANDI d, n</code></td><td><code>34 d n</code></td><td>d ← d AND n</td></tr>
+<tr id="op-ori"><td><code>ORI d, n</code></td><td><code>35 d n</code></td><td>d ← d OR n</td></tr>
+<tr id="op-xori"><td><code>XORI d, n</code></td><td><code>36 d n</code></td><td>d ← d XOR n</td></tr>
+<tr id="op-shli"><td><code>SHLI d, n</code></td><td><code>37 d n</code></td><td>Shift d left by n bits.</td></tr>
+<tr id="op-shri"><td><code>SHRI d, n</code></td><td><code>38 d n</code></td><td>Shift d right by n bits, filling with zeros.</td></tr>
+<tr id="op-ldhi"><td><code>LDHI d, n</code></td><td><code>39 d n</code></td><td>Replace the high byte of d with n.</td></tr>
+<tr id="op-ldlo"><td><code>LDLO d, n</code></td><td><code>3A d n</code></td><td>Replace the low byte of d with n.</td></tr>
+</tbody></table>
+<h2 id="bus-reads-and-writes">Bus reads and writes</h2>
+<table><thead><tr><th>Assembly</th><th>Bytes</th><th>Effect</th></tr></thead><tbody>
+<tr id="op-ld"><td><code>LD r</code></td><td><code>40 r</code></td><td>Read a word at r into R14.</td></tr>
+<tr id="op-st"><td><code>ST r</code></td><td><code>41 r</code></td><td>Write R14 as a word at r.</td></tr>
+<tr id="op-ldb"><td><code>LDB r</code></td><td><code>42 r</code></td><td>Read a byte at r into R14. Zero-extend it.</td></tr>
+<tr id="op-stb"><td><code>STB r</code></td><td><code>43 r</code></td><td>Write the low byte of R14 at r.</td></tr>
+<tr id="op-ldbr"><td><code>LDBR r, k</code></td><td><code>44 r k</code></td><td>Read a byte at r + k into R14. Zero-extend it.</td></tr>
+<tr id="op-stbr"><td><code>STBR r, k</code></td><td><code>45 r k</code></td><td>Write the low byte of R14 at r + k.</td></tr>
+<tr id="op-ldr"><td><code>LDR r, k</code></td><td><code>46 r k</code></td><td>Read a word at r + k into R14.</td></tr>
+<tr id="op-str"><td><code>STR r, k</code></td><td><code>47 r k</code></td><td>Write R14 as a word at r + k.</td></tr>
+</tbody></table>
+<h2 id="stack-and-absolute-jumps">Stack and absolute jumps</h2>
+<table><thead><tr><th>Assembly</th><th>Bytes</th><th>Effect</th></tr></thead><tbody>
+<tr id="op-push"><td><code>PUSH r</code></td><td><code>50 r</code></td><td>Push r as a word.</td></tr>
+<tr id="op-pop"><td><code>POP r</code></td><td><code>51 r</code></td><td>Pop a word into r.</td></tr>
+<tr id="op-call"><td><code>CALL target</code></td><td><code>52 hi lo</code></td><td>Push the next PC and jump to target.</td></tr>
+<tr id="op-jmp"><td><code>JMP target</code></td><td><code>53 hi lo</code></td><td>Set PC to target.</td></tr>
+<tr id="op-jal"><td><code>JAL target</code></td><td><code>54 hi lo</code></td><td>Push the next PC and jump to target.</td></tr>
+</tbody></table>
+<h2 id="relative-branches">Relative branches</h2>
+<table><thead><tr><th>Assembly</th><th>Bytes</th><th>Effect</th></tr></thead><tbody>
+<tr id="op-beq"><td><code>BEQ target</code></td><td><code>60 k</code></td><td>Branch if the last comparison was equal.</td></tr>
+<tr id="op-bne"><td><code>BNE target</code></td><td><code>61 k</code></td><td>Branch if the last comparison was unequal.</td></tr>
+<tr id="op-blt"><td><code>BLT target</code></td><td><code>62 k</code></td><td>Branch if the last comparison was less.</td></tr>
+<tr id="op-ble"><td><code>BLE target</code></td><td><code>63 k</code></td><td>Branch if the last comparison was less or equal.</td></tr>
+<tr id="op-bgt"><td><code>BGT target</code></td><td><code>64 k</code></td><td>Branch if the last comparison was greater.</td></tr>
+<tr id="op-bge"><td><code>BGE target</code></td><td><code>65 k</code></td><td>Branch if the last comparison was greater or equal.</td></tr>
+<tr id="op-jrel"><td><code>JREL target</code></td><td><code>66 k</code></td><td>Add signed k to the next PC.</td></tr>
+</tbody></table>
+<h2 id="system-and-interrupts">System and interrupts</h2>
+<table><thead><tr><th>Assembly</th><th>Bytes</th><th>Effect</th></tr></thead><tbody>
+<tr id="op-sys"><td><code>SYS n</code></td><td><code>70 n</code></td><td>Put n in R1 and request the system interrupt. See below.</td></tr>
+<tr id="op-int"><td><code>INT n</code></td><td><code>71 n</code></td><td>Put n in R1 and request interrupt n (0–7).</td></tr>
+<tr id="op-trap"><td><code>TRAP n</code></td><td><code>72 n</code></td><td>Put n in R1 and request the trap vector (slot 7).</td></tr>
+</tbody></table>
+<h2 id="implementation-notes">Implementation notes</h2>
+<p><strong>Branch base.</strong> Conditional branches add k to the address after the instruction. At <code>3004</code>, <code>61 FA</code> branches to <code>3000</code> when the last comparison was unequal (3006 minus six). JREL uses the same base unconditionally.</p>
+<p><strong>Calls.</strong> CALL and JAL both push the next PC onto the downward-growing stack. RET pops that word. An empty pop or a push below 7000 takes the stack-fault path.</p>
+<h2 id="interrupts">Interrupt entry and return</h2>
+<p>The CPU reads a big-endian handler address from <code>FFF0 + 2 × slot</code>. Slot 0 is SYS, 1 is HBLANK, 2 is VBLANK, 4 is CPU fault and 7 is TRAP. Slots 3, 5 and 6 have no assigned source. <code>INT n</code> explicitly selects any slot from 0 to 7.</p>
+<table><thead><tr><th>Entry</th><th>PC saved</th><th>R1 on entry</th></tr></thead><tbody>
+<tr><td>Device IRQ</td><td>Next foreground instruction</td><td>Foreground R1</td></tr>
+<tr><td>SYS, INT, TRAP</td><td>Instruction after the request</td><td>Immediate operand</td></tr>
+<tr><td>CPU fault</td><td>Start of the offending instruction</td><td>Fault code</td></tr>
+</tbody></table>
+<p>R7 points to the 18-byte frame. Offsets +0 and +1 hold the saved PC, +2 the comparison byte, +3 the device-interrupt enable byte, and +4 through +17 the original R1 through R7 as big-endian words. RTI reloads PC, comparison, interrupt enable and R1–R6, then advances R7 past the frame. Preserve any R8–R15 registers the handler uses.</p>
+<p>Device masks apply to hardware requests. Each source has one pending bit. Requests from the same source coalesce until serviced. At an instruction boundary the lowest-numbered eligible slot wins. Further device requests wait until the handler returns. Ordinary subroutine calls work inside handlers.</p>
+<p>A synchronous request inside a handler halts the CPU with R1 = 06. A fault inside a handler halts with its cause in R1 (02 for illegal instruction, 03 for stack fault). If entry itself has insufficient stack space, the CPU halts with R1 = 03. Inspect PC for the stopped address in each case. A fault handler that executes RTI with an unchanged saved PC retries the instruction.</p>
+</main>
+</body></html>

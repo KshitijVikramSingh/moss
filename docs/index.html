@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0xM0SS Manual</title>
+<link rel="stylesheet" href="manual.css">
+<script defer src="./catalog.js"></script>
+<script defer src="./reader.js"></script>
+</head>
+<body class="contents">
+<a data-manual-contents href="./index.html">Manual contents</a>
+<main>
+<h1>0xM0SS Manual</h1>
+<h2 id="walkthroughs">Walkthroughs</h2>
+<ol>
+<li><a href="walkthroughs/using-mossmon.html">Run Snake from MOSSMON</a> <span>swap disks, load the game, and return to the monitor.</span></li>
+<li><a href="walkthroughs/build-your-first-postcard.html">Build your first Postcard</a> <span>edit a greeting in Studio and boot your own disk.</span></li>
+<li><a href="walkthroughs/reading-the-debugger.html">Follow a reset in the debugger</a> <span>step through startup and find the firmware waiting for a drive.</span></li>
+</ol>
+<h2 id="how-moss-works">How 0xM0SS Works</h2>
+<ul>
+<li><a href="how-moss-works/screen.html">The screen</a> <span>follow a character from a byte in the display map to its pixels.</span></li>
+<li><a href="how-moss-works/cpu.html">The CPU</a> <span>decode the first instruction in ROM and follow a call onto the stack.</span></li>
+<li><a href="how-moss-works/timing.html">One tick, one line, one frame</a> <span>trace the beam into vertical blank.</span></li>
+<li><a href="how-moss-works/instrument.html">From key to note</a> <span>follow overlapping keys through the beeper.</span></li>
+<li><a href="how-moss-works/serial.html">Receive a byte on UART 1</a> <span>build a receiver and send it a file.</span></li>
+</ul>
+<h2 id="writing-software">Writing software</h2>
+<ul>
+<li><a href="writing-software/assembly.html">Reading 0xM0SS assembly</a> <span>trace Postcard’s greeting through its source.</span></li>
+<li><a href="writing-software/build.html">From project to disk</a> <span>choose a build root, include sources, and emit images and symbols.</span></li>
+<li><a href="writing-software/callable-program.html">Write a program for MOSSMON</a> <span>follow Echo through a service call and return, then keep typing until Escape.</span></li>
+</ul>
+<h2 id="reference">Reference sheets</h2>
+<ul>
+<li><a href="reference/memory-map.html">Memory map</a> <span>look up an address or choose a load region.</span></li>
+<li><a href="reference/wiring.html">Machine wiring</a> <span>see which devices share the bus and what each UART connects to.</span></li>
+<li><a href="reference/isa.html">ISA cheat sheet</a> <span>look up an instruction’s operands, encoding, and effect.</span></li>
+<li><a href="reference/mossmon-calls.html">MOSSMON call reference</a> <span>look up console routines and the guest return convention.</span></li>
+<li><a href="reference/disk-images.html">MOSSBF and disk images</a> <span>read the header and first record on Echo and Postcard.</span></li>
+<li><a href="reference/monitor.html">MOSSMON command card</a> <span>look up prompt syntax and effects.</span></li>
+<li><a href="reference/glyphs.html">VDU glyph chart</a> <span>pick any of the 256 font ROM bitmaps.</span></li>
+<li><a href="reference/assembler.html">Assembly desk reference</a> <span>check directives, expressions and byte strings.</span></li>
+<li><a href="reference/keyboard.html">Keyboard byte table</a> <span>look up a press, release or translated character.</span></li>
+</ul>
+<h2 id="using-moss-and-studio">Using 0xM0SS and Studio</h2>
+<ul>
+<li><a href="using/controls.html">Machine and debugger controls</a> <span>look up actions by machine state.</span></li>
+<li><a href="using/projects.html">Where Studio keeps your work</a> <span>locate imported sources and build outputs.</span></li>
+<li><a href="using/checkout.html">Build and launch from a checkout</a> <span>start a screen or attach to a headless VM.</span></li>
+</ul>
+</main>
+</body></html>

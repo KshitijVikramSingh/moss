@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>0xM0SS UART 1 Terminal</title><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./terminal.css"></head>
+<body class="terminal">
+<header><h1>Received bytes</h1><span id="count"></span></header>
+<main id="history" tabindex="0" aria-label="Received bytes in hex and printable ASCII">
+<p id="empty-history">No bytes received.</p><div id="received"></div>
+</main>
+<form id="transmit"><label for="byte">Send hex byte</label><input id="byte" type="text" required pattern="[0-9A-Fa-f]{2}" title="Enter two hex digits, 00–FF" placeholder="00–FF" autocomplete="off" spellcheck="false" disabled><button disabled>Send</button><span id="state" role="status"></span></form>
+<script type="module" src="./terminal.ts"></script></body></html>

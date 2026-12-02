@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOSSMON command card — 0xM0SS Manual</title><link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>MOSSMON command card</h1>
+<p>At the <samp>&gt;</samp> prompt, type a command and press Enter. Use one space between fields, four hex digits for an address and two for a byte. Commands and hex digits accept either case. Backspace corrects the command. Escape discards the line.</p><table><thead><tr><th scope="col">Command</th><th scope="col">Try it</th><th scope="col">Effect</th></tr></thead><tbody>
+<tr><td>?</td><td><code>?</code></td><td>Print the built-in command list. An unexpected question mark after another command means the monitor rejected it.</td></tr>
+<tr><td>C</td><td><code>C</code></td><td>Clear the display and put a fresh prompt at the top. Loaded programs remain in RAM.</td></tr>
+<tr><td>L</td><td><code>L</code></td><td>Read the inserted disk on UART 0. A callable image prints its entry and leaves you at the prompt. With the drive unplugged the monitor waits for a reply.</td></tr>
+<tr><td>J xxxx</td><td><code>J 3000</code></td><td>Enter at this address with a monitor continuation on the stack. Run the same loaded program again with another J.</td></tr>
+<tr><td>D xxxx</td><td><code>D 4000</code></td><td>Read sixteen consecutive live bus bytes, starting here. A read of keyboard or UART data can consume a queued byte. Debugger snapshots preserve the queue.</td></tr>
+<tr><td>M xxxx yy</td><td><code>M 8000 03</code></td><td>Write one byte through the bus. This example puts the heart glyph in the top-left display cell. Device writes take effect immediately.</td></tr></tbody></table><p>Insert Echo, enter <kbd>L</kbd>, then <kbd>J 3000</kbd>. Type one letter to return. See the <a href="../writing-software/callable-program.html">Echo walkthrough</a> for the full transcript and the <a href="memory-map.html">memory map</a> before choosing a write address.</p>
+</main>
+</body></html>

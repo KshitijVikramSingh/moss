@@ -1,0 +1,36 @@
+; Standalone keyboard display. The right-hand cell shows the latest key.
+.const VDU_FLAGS  0x8400
+.const SCREEN     0x8000
+.const KEY_STATUS 0xD004
+.const KEY_DATA   0xD003
+
+.macro set_u16 reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 0xFF)
+.endmacro
+
+.org 0x0000
+start:
+    @set_u16 R2, VDU_FLAGS
+    MOVI R14, 1              ; text mode, cursor hidden
+    STB R2
+    @set_u16 R3, SCREEN
+    MOVI R14, 0x2A           ; '*'
+    STB R3
+    ADDI R3, 1
+    @set_u16 R4, KEY_STATUS
+    @set_u16 R5, KEY_DATA
+
+wait_key:
+    LDB R4
+    ANDI R14, 1
+    CMPI R14, 0
+    BEQ wait_key
+    LDB R5                  ; show letter makes as uppercase
+    CMPI R14, 4
+    BLT wait_key
+    CMPI R14, 29
+    BGT wait_key
+    ADDI R14, 61
+    STB R3
+    JMP wait_key

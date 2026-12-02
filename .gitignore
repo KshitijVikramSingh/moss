@@ -1,0 +1,11 @@
+/target
+/.vscode
+/ref
+/deprecated
+.DS_Store
+
+/node_modules
+/software/**/build/
+__pycache__/
+
+/generated_images/

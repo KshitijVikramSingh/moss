@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where Studio keeps your work — 0xM0SS Manual</title><link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Where Studio keeps your work</h1>
+<p>The picker indexes each folder with a <code>moss.toml</code> under your projects directory (initially <code>~/Moss/Projects</code>). Use <strong>Project → Open Projects Directory</strong> to reveal it, or <strong>Settings → Choose Projects Directory…</strong> to point Studio at another one.</p>
+<h2 id="import">What opens, and where?</h2><table><thead><tr><th scope="col">Action</th><th scope="col">Working copy</th></tr></thead><tbody>
+<tr><td>New Project</td><td>Select the folder that will contain the project. Studio seeds moss.toml and an assembly file named after the folder.</td></tr>
+<tr><td>Open Example / Open Project</td><td>Selecting an external folder imports a copy into the projects directory, including nested projects. Selecting a project already inside opens it in place.</td></tr>
+<tr><td>Open Source from the picker</td><td>A new editor window gets a temporary manifest pointing to the loose source. Build can use the buffer and source-relative includes. Save chooses a permanent project folder and copies the edited source, reachable relative includes, manifest and temporary outputs there.</td></tr>
+<tr><td>New Source from the picker</td><td>Start a blank temporary project. Save establishes its permanent folder.</td></tr></tbody></table><p>Import the whole MOSSMON example and the picker offers <code>mossmon</code> and <code>mossmon/echo</code> as separate projects. The actual Echo folder is <code>mossmon/programs/echo</code>. Only ancestors with manifests contribute to the picker name. Each project’s tree stops at child projects.</p>
+<h2 id="output">Which disk did I just build?</h2><p>Open <strong>Build → Project Settings</strong>. The manifest’s <code>build.root</code> chooses the assembly source and <code>build.output</code> chooses the output directory. With Echo’s supplied settings, ⌘B writes <code>build/echo.mdsk</code> inside your working Echo project. Insert that file to run an edit. Reinsert after rebuilding so the drive reads the new bytes.</p>
+<p>Closing every tab leaves the project open. Closing the last editor returns to the picker. Closing the picker quits Studio. See <a href="../writing-software/build.html">From project to disk</a> for the available output formats.</p>
+</main>
+</body></html>

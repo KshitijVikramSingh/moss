@@ -1,0 +1,4 @@
+[build]
+root = "boot-rom.masm"
+output = "build"
+emit = ["moss", "sym"]

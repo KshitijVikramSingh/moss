@@ -1,0 +1,11 @@
+.boot start
+.org 0x2180
+.byte 0xAC
+.org 0x2200
+start:
+    MOVI R14, 0x42
+    LDHI R2, 0x80
+    LDLO R2, 0
+    STB R2
+done:
+    JMP done

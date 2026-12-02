@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOSSBF and disk images — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>MOSSBF and disk images</h1>
+<p>A <code>.moss</code> file describes bytes to place at guest addresses. A supplied <code>.mdsk</code> carries the same image starting at byte zero, followed by enough zero padding to complete the last 256-byte sector. The drive knows how to return a numbered sector. The ROM or MOSSMON interprets the bytes inside it.</p>
+<h2 id="the-twelve-byte-mossbf-v1-header">The twelve-byte MOSSBF v1 header</h2>
+<p>Offsets are measured from the start of the image. All two-byte fields are big-endian. These are the bytes in the supplied Echo and Postcard disks.</p>
+<table><thead><tr><th>Offset (hex)</th><th>Field</th><th>Echo</th><th>Postcard</th></tr></thead><tbody>
+<tr><td>00–05</td><td>ASCII signature</td><td colspan="2">MOSSBF (4D 4F 53 53 42 46)</td></tr>
+<tr><td>06</td><td>Version</td><td>01</td><td>01</td></tr>
+<tr><td>07</td><td>Kind</td><td>01 (callable)</td><td>02 (bootable)</td></tr>
+<tr><td>08–09</td><td>Entry address</td><td>30 00</td><td>22 4B</td></tr>
+<tr><td>0A–0B</td><td>Record-stream length in bytes</td><td>00 21 (33)</td><td>03 20 (800)</td></tr>
+</tbody></table>
+<p>The assembler takes the entry address from the label named by <code>.entry</code> or <code>.boot</code>. With neither directive it emits kind 00 (load only), with zero in the entry field. The stream length counts record headers and payloads. It excludes the twelve-byte image header and sector padding.</p>
+<h2 id="decode-the-first-record">Decode the first record</h2>
+<pre>30 00   00 03   54 0F 00</pre>
+<p>At offset 0C on Echo’s disk, <code>30 00</code> gives the destination in RAM and <code>00 03</code> gives the payload length. Copy the next three bytes to 3000 and you have <code>JAL 0x0F00</code>, Echo’s call to GETCHAR. The next record starts immediately after the payload. A record can cross a sector boundary. Its destination in RAM comes entirely from its record header.</p>
+<p>Postcard’s first record starts <code>22 00 00 14</code>. It places 20 bytes of greeting data at 2200. Once the ROM has loaded the records, it can begin execution at 224B, past the greeting. Echo occupies 45 image bytes and 211 padding bytes on one sector. Postcard occupies 812 image bytes and 212 padding bytes across four sectors.</p>
+<h2 id="who-transfers-control">Who transfers control?</h2>
+<p>On reset the ROM reads sector zero from the drive on UART 0. It accepts kind 02, loads the records into its allowed RAM ranges, checks that a record supplied the entry byte, and jumps there. Echo’s kind 01 header produces <samp>NOT BOOTABLE</samp>.</p>
+<p>At the MOSSMON prompt, <kbd>L</kbd> loads any of the three kinds if their nonempty records fit within <code>2200–6FFF</code>. Kind 00 returns to the prompt. For kinds 01 and 02, the entry must lie in a loaded record, and the monitor prints <samp>ENTRY xxxx</samp>. Execution waits for <kbd>J addr</kbd>. A loader error prints <samp>?</samp> and earlier writes remain in RAM. A disconnected drive can leave the loader waiting for a reply.</p>
+<p>See <a href="wiring.html">Machine wiring</a> for the sector request and reply, <a href="memory-map.html">Memory map</a> for the ROM’s load ranges, and <a href="../writing-software/build.html">From project to disk</a> to choose build outputs.</p>
+</main>
+</body></html>

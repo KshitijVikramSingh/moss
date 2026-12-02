@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receive a byte on UART 1 — 0xM0SS Manual</title><link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Receive a byte on UART 1</h1>
+<p>Typing into the focused 0xM0SS screen feeds the keyboard controller. Sending a file from the serial terminal feeds UART 1. A guest can read either device. This small MOSSMON program takes one byte from the terminal, displays it, and returns.</p>
+<h2 id="receive">Build a receiver</h2><p>Make a new Studio project called <code>receive</code>. Replace the starter source with the following and build it. At the MOSSMON prompt insert your <code>build/receive.mdsk</code>, enter <kbd>L</kbd>, then <kbd>J 3000</kbd>. The loop waits for bit 0 at D009. Each read of the status register leaves the waiting data intact.</p><pre>.entry receive
+.org 0x3000
+receive:
+    LDHI R3, 0xD0
+    LDLO R3, 0x09
+wait_rx:
+    LDB R3
+    ANDI R14, 1
+    CMPI R14, 0
+    BEQ wait_rx
+    LDLO R3, 0x08
+    LDB R3
+    MOV R2, R14
+    JAL 0x0F03
+    MOVI R2, 10
+    JAL 0x0F03
+    RET</pre><h2 id="send-two-bytes">Send two bytes</h2><p>Make a file containing two ASCII letters, for example with <code>printf AB &gt; letters.txt</code>. Choose <strong>Devices → UART 1 → Terminal</strong>, then <strong>Terminal controls → Send File as Bytes…</strong> and select that file. The CPU reads D008 once, consuming 41. PUTCHAR prints A on the 0xM0SS screen and the prompt returns.</p>
+<p>Capture a debugger snapshot now. At D008 you can see 42 without consuming it. Enter <kbd>J 3000</kbd> again and the receiver prints B. You can repeat the experiment with any file. The terminal sends the bytes literally, including any newline your text editor added.</p>
+<p>UART 1 has a 16-byte receive FIFO. The host stages a file and refills the FIFO as space opens. For the opposite direction, check D009 bit 1 for transmit space and write a byte to D008. The connected terminal receives that outgoing byte. See <a href="../reference/wiring.html">Machine wiring</a> for how UART 0 uses the same register interface to talk to a drive.</p>
+</main>
+</body></html>

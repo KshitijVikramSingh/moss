@@ -1,0 +1,11 @@
+.entry echo
+.const GETCHAR 0x0F00
+.const PUTCHAR 0x0F03
+
+.org 0x3000
+echo:
+    JAL GETCHAR
+    JAL PUTCHAR
+    MOVI R2, 10
+    JAL PUTCHAR
+    RET

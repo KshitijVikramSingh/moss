@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Write a program for MOSSMON — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Write a program for MOSSMON</h1>
+<p>Echo waits for a key, prints it, and hands the screen back to the monitor. Build it once as supplied. Then change it to keep typing until you press Escape.</p>
+<h2 id="build-echo">Build Echo</h2>
+<p>In 0xM0SS Studio choose <strong>Open Example…</strong> and select <code>Examples/mossmon/programs/echo</code>, the folder containing Echo’s own <code>moss.toml</code>. If you already imported Echo, open your working copy. Open <code>echo.masm</code>.</p>
+<pre>.entry echo
+.const GETCHAR 0x0F00
+.const PUTCHAR 0x0F03
+
+.org 0x3000
+echo:
+    JAL GETCHAR
+    JAL PUTCHAR
+    MOVI R2, 10
+    JAL PUTCHAR
+    RET</pre>
+<p><code>.org 0x3000</code> places the first instruction at 3000. <code>.entry echo</code> names the label MOSSMON should report after loading. Here they resolve to the same address because <code>echo:</code> labels that first instruction.</p>
+<p>Choose <strong>Build → Build Project</strong> (<kbd>⌘B</kbd>). In 0xM0SS, start at the monitor’s <samp>&gt;</samp> prompt. If you need to boot the monitor, insert <code>Disks/mossmon/mossmon.mdsk</code> and reset first. Now use <kbd>⌘O</kbd> to insert <code>build/echo.mdsk</code> from your working copy. Leave the machine running so MOSSMON stays in memory.</p>
+<h2 id="follow-one-character-through-the-program">Follow one character through the program</h2>
+<p>In the 0xM0SS screen, enter <kbd>L</kbd>, then <kbd>J 3000</kbd>, pressing Return after each command. Echo is now waiting inside GETCHAR. Type a lowercase <kbd>a</kbd> by itself. The screen should end like this.</p>
+<pre>&gt;L
+ENTRY 3000
+&gt;J 3000
+a
+&gt;</pre>
+<p>GETCHAR returns the translated byte in R2. PUTCHAR accepts its argument in that same register, so Echo can call it immediately. The second PUTCHAR receives decimal 10 and starts a new line.</p>
+<p>What brings back the prompt? In <code>mossmon.masm</code>, <code>handle_jump</code> calls <code>enter_guest</code> with JAL, saving a monitor return address on the stack. The helper pushes 3000 above it and executes RET. That first RET takes the CPU to Echo. Echo’s own service calls each return to Echo. By its final RET, the monitor return address is on top again. MOSSMON resumes and prints the next prompt.</p>
+<h2 id="keep-typing-until-escape">Keep typing until Escape</h2>
+<p>Keep the declarations and origin. Replace everything from <code>echo:</code> onward with this loop.</p>
+<pre>echo:
+    JAL GETCHAR
+    CMPI R2, 0x1B
+    BEQ done
+    JAL PUTCHAR
+    JMP echo
+done:
+    MOVI R2, 10
+    JAL PUTCHAR
+    RET</pre>
+<p>Save (<kbd>⌘S</kbd>), build (<kbd>⌘B</kbd>), and insert the newly built disk again. Enter <kbd>L</kbd> to replace the old code in RAM, then <kbd>J 3000</kbd>. Type <kbd>abc</kbd>. All three letters appear on one line. Press <kbd>Esc</kbd> and the monitor prints its prompt on the next line. Try <kbd>J 3000</kbd> again. The disk load was only needed when the bytes changed.</p>
+<p>The comparison gives Escape its meaning in this program. For a program that also needs to advance a game or animation while waiting for input, see POLLCHAR in the <a href="../reference/mossmon-calls.html">MOSSMON call reference</a>. To inspect what the assembler put on Echo’s disk, see <a href="../reference/disk-images.html">MOSSBF and disk images</a>.</p>
+</main>
+</body></html>

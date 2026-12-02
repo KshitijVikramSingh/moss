@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine wiring — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Machine wiring</h1>
+<p>The CPU reaches memory and devices through one address bus. Some devices end there. Others have a second connection of their own. Follow a disk read across both connections to see what changes when you swap a disk or unplug the drive.</p>
+<figure>
+<svg viewBox="0 0 550 280" role="img" aria-labelledby="diagram-title diagram-desc" width="550">
+<title id="diagram-title">Connections in the default 0xM0SS machine</title>
+<desc id="diagram-desc">The CPU bus reaches RAM, ROM, the VDU, scanout, two UARTs, the keyboard controller and the beeper. The VDU supplies pixels to scanout. UART 0 connects to a disk drive with removable media. UART 1 connects to the terminal. Screen keys feed the keyboard controller. The beeper supplies audio.</desc>
+<g stroke="currentColor" fill="none">
+<path d="M45 140 H74 M74 23 V257 M74 23 H105 M74 59 H105 M74 95 H105 M74 113 H239 V102 M74 149 H105 M74 185 H105 M74 221 H105 M74 257 H105"/>
+<path d="M150 95 H203 M277 95 H339 M174 149 H218 M272 149 H339 M174 185 H218 M250 221 H303 M175 257 H218"/>
+</g>
+<g fill="currentColor" font-family="system-ui,sans-serif" font-size="15" dominant-baseline="middle">
+<text x="6" y="140">CPU</text><text x="112" y="23">RAM</text><text x="112" y="59">Boot ROM</text>
+<text x="112" y="95">VDU</text><text x="211" y="95">Scanout</text><text x="347" y="95">Screen pixels</text>
+<text x="112" y="149">UART 0</text><text x="226" y="149">Drive</text><text x="347" y="149">Inserted disk (.mdsk)</text>
+<text x="112" y="185">UART 1</text><text x="226" y="185">Terminal</text>
+<text x="112" y="221">Keyboard controller</text><text x="311" y="221">Focused screen’s keys</text>
+<text x="112" y="257">Beeper</text><text x="226" y="257">Audio output</text></g>
+</svg><figcaption>The vertical line is the CPU bus. Lines show connections. Data direction depends on the device and operation.</figcaption></figure>
+<h2 id="trace-sector-zero">Trace sector zero</h2>
+<ol>
+<li>Reset starts the CPU at <code>C000</code> in the boot ROM. The firmware waits for transmit space at <code>D001</code> and writes three bytes to <code>D000</code>, one at a time: <code>52 00 00</code>. The drive interprets <code>52</code> as “read” and the next two bytes as a big-endian sector number.</li>
+<li>The drive looks up sector zero on its inserted medium. On success it sends <code>00</code> followed by 256 bytes. The firmware polls the receive-ready bit at <code>D001</code> and reads each incoming byte at <code>D000</code>. These are the same UART addresses used to send the request.</li>
+<li>The firmware interprets the boot image, requests further sectors as needed, and copies record data into RAM with CPU stores. Once it verifies the entry address was loaded, it transfers execution there. With the supplied monitor disk, MOSSMON takes over and prints <samp>&gt;</samp>.</li>
+</ol>
+<table><thead><tr><th>At reset</th><th>What comes back on UART 0</th><th>What the firmware does</th></tr></thead><tbody>
+<tr><td>Drive disconnected</td><td>No reply</td><td>Plays its startup note and waits with a blank screen. Reconnect and reset to send a fresh request.</td></tr>
+<tr><td>Drive connected, slot empty</td><td><code>01</code> (no medium)</td><td>Shows <samp>INSERT DISK</samp> and retries. Inserting the monitor disk lets boot continue.</td></tr>
+<tr><td>Keyboard program disk inserted</td><td><code>00</code> and the sector bytes</td><td>Reads the header and shows <samp>NOT BOOTABLE</samp>. This disk is intended for MOSSMON’s loader.</td></tr>
+</tbody></table>
+<p>The read-only drive also replies <code>02</code> for a sector beyond the medium and <code>03</code> for an unknown request opcode. Whether a successfully read sector contains a bootable program is a firmware decision. After MOSSMON boots, ejecting its disk leaves its code in RAM. Its <code>L</code> command can use the same drive to read another program.</p>
+<h2 id="follow-another-connection">Follow another connection</h2>
+<ul>
+<li><strong>Screen.</strong> A CPU store can change a cell in the VDU. The VDU uses its internal font ROM to supply glyph pixels to scanout. Scanout has its own bus registers for timing and control and supplies the frame to the screen window. See <a href="../how-moss-works/screen.html">How the 0xM0SS screen works</a>.</li>
+<li><strong>Input.</strong> Typing into the focused screen sends key transitions to the keyboard controller. Typing into the serial terminal, or sending a file there, instead feeds UART 1. A guest reading <code>D003</code> receives keyboard transitions. A guest reading <code>D008</code> receives terminal bytes. MOSSMON’s prompt reads the keyboard.</li>
+<li><strong>Sound.</strong> The CPU writes a half-period and gate to the beeper. The machine clock advances its square wave between writes. The host plays the resulting samples.</li>
+</ul>
+<p>Look up the addresses in the <a href="memory-map.html">memory map</a>, or <a href="../walkthroughs/reading-the-debugger.html#see-what-the-rom-is-waiting-for">follow the firmware waiting for a drive</a> in the debugger.</p>
+<p>The <a href="disk-images.html">MOSSBF and disk images reference</a> follows the bytes returned by the drive.</p>
+</main>
+</body></html>

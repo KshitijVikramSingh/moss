@@ -1,0 +1,20 @@
+.const PUTCHAR 0x0F03
+.const MESSAGE 0x5200
+
+.org 0x3400
+greeting:
+    LDHI R8, (MESSAGE >> 8)
+    LDLO R8, (MESSAGE & 0xFF)
+next_char:
+    LDB R8
+    CMPI R14, 0
+    BEQ done
+    MOV R2, R14
+    JAL PUTCHAR
+    ADDI R8, 1
+    JMP next_char
+done:
+    RET
+
+.org MESSAGE
+.string "Hello from MOSS!\n"

@@ -1,0 +1,17 @@
+/* Keep a narrow thumb inside a wider pointer target on either axis. */
+@media (forced-colors: none) {
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 6px;
+        background: #686259;
+        background-clip: padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover { background-color: #898174; }
+    ::-webkit-scrollbar-thumb:active { background-color: #ab9d89; }
+
+    @supports not selector(::-webkit-scrollbar) {
+        * { scrollbar-width: thin; scrollbar-color: #686259 transparent; }
+    }
+}

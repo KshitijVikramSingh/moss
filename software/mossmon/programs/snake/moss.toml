@@ -1,0 +1,4 @@
+[build]
+root = "snake.masm"
+output = "build"
+emit = ["mdsk", "sym"]

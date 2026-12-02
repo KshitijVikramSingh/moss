@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the 0xM0SS screen works — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head>
+<body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>How the 0xM0SS screen works</h1>
+<p>Start 0xM0SS at the MOSSMON prompt. Press <kbd>⌘O</kbd>, insert <code>Disks/mossmon/programs/keyboard.mdsk</code>, then enter <code>L</code> followed by <code>J 3400</code> at the next prompt. Keyboard clears the screen, writes its controls on the first row, and leaves the cursor on the second.</p>
+<h2 id="change-one-cell">Change one cell</h2>
+<p>Type <kbd>abc</kbd>, press <kbd>←</kbd> once, and type an uppercase <kbd>X</kbd>. The row now reads <samp>abX</samp>. The arrow moved the cursor onto the <samp>c</samp>. Typing <samp>X</samp> replaced that cell and advanced the cursor. Press <kbd>Esc</kbd> to return to MOSSMON.</p>
+<p>Enter <code>D 8020</code> at the prompt. The first three bytes of the dump should be <code>61 62 58</code>, the character codes for <samp>abX</samp>. Now enter <code>M 8022 21</code>. Look back at the second row. It reads <samp>ab!</samp>. You just changed the picture with an ordinary byte write while Keyboard was no longer running.</p>
+<h2 id="find-a-cell-by-address">Find a cell by address</h2>
+<p>The video display unit (VDU) holds a 32 × 32 map of character codes starting at <code>0x8000</code>. Each row occupies 32 bytes. The top-left 30 × 30 cells are visible. Count columns and rows from zero to find the byte for any cell.</p>
+<pre>address = 0x8000 + (row × 32) + column</pre>
+<p>The second row starts at <code>0x8020</code>. Its third cell is <code>0x8022</code>. The last visible cell of the first row is <code>0x801D</code>. The next two bytes belong to that same map row, beyond the right edge of the picture.</p>
+<h2 id="turn-a-byte-into-pixels">Turn a byte into pixels</h2>
+<p>Each character code selects an 8 × 8 monochrome glyph in the VDU’s font ROM. To draw a pixel, the VDU reads the cell’s code, looks up the corresponding row of the glyph, and takes one bit from that row. This is how the same map can hold letters, box-drawing pieces, and Snake’s food. Thirty glyphs across and thirty down produce the active 240 × 240 pixels.</p>
+<p>Scanout visits those pixels from left to right, one row at a time. A full line takes 256 machine ticks, including 16 ticks of horizontal blanking. A full frame takes 262 lines, including 22 lines of vertical blanking, and repeats 60 times per second. Blanking happens outside the visible picture. Snake uses the vertical-blank status bit at <code>0x9002</code> to count frames between moves.</p>
+<h2 id="move-the-cursor-and-scroll-the-text">Move the cursor and scroll the text</h2>
+<p>The cursor has its own column byte at <code>0x8401</code> and row byte at <code>0x8402</code>. Display flags at <code>0x8400</code> control text output, cursor visibility, and blinking. The VDU draws the visible cursor by inverting the glyph at those coordinates. Moving it reveals the original glyph underneath.</p>
+<p>Keyboard receives a translated Left key from MOSSMON’s <code>GETCHAR</code> routine and changes the cursor column. Echo passes that same key code straight to <code>PUTCHAR</code>, so you see a glyph instead. Both programs use the same keyboard and display.</p>
+<p>Try running Keyboard again and pressing Return until the controls scroll off the top. Each Return calls MOSSMON’s <code>PUTCHAR</code>. When the cursor advances past the bottom, the monitor copies the 30 visible bytes of each row up one row, fills the last row with spaces, and places the cursor there. The next scan shows those bytes in their new positions.</p>
+<p>Pick a byte from the <a href="../reference/glyphs.html">glyph chart</a> or trace the <a href="timing.html#vblank">active picture and blanking intervals</a>.</p>
+</main>
+</body></html>

@@ -1,0 +1,5 @@
+.org 0
+    LDHI R2, 0xD0
+read_again:
+    LDB R2
+    JMP read_again

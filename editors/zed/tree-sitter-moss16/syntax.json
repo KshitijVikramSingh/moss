@@ -1,0 +1,21 @@
+{
+  "identifier": "[A-Za-z_][A-Za-z_0-9]*",
+  "comment": ";[^\\r\\n]*",
+  "escape": "\\\\(?:[nrt0\\\\]|x[0-9A-Fa-f]{2})",
+  "stringText": "[^\"\\\\;\\r\\n]+|\\\\",
+  "hexLiteral": "0x[0-9A-Fa-f]+",
+  "decimalLiteral": "[0-9]+",
+  "operators": [
+    "+",
+    "-",
+    "*",
+    "/",
+    "%",
+    "&",
+    "|",
+    "^",
+    "~",
+    "<<",
+    ">>"
+  ]
+}

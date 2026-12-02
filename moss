@@ -1,0 +1,46 @@
+#!/bin/bash
+# Start the machine from its own build. Resolve Studio only for a screen.
+set -eu
+root=$(cd "$(dirname "$0")" && pwd)
+if [[ "${1:-}" == build ]]; then
+    shift
+    exec bun "$root/assembler/build-cli.ts" "$@"
+fi
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
+    echo 'Open Studio: ./moss studio [--folder DIRECTORY]'
+    echo 'Build current project: /path/to/moss build  (uses moss.toml)'
+    echo 'Build software: ./moss build SOURCE.masm [--out-dir DIR] [--emit moss,mdsk,sym]'
+    [[ -x "$root/target/checkpoint/vm" ]] || exit 0
+fi
+if [[ "${1:-}" == studio ]]; then
+    shift
+    exec "$root/target/checkpoint/0xM0SS Studio.app/Contents/MacOS/Electron" "$@"
+fi
+bundle="$root/target/checkpoint/0xM0SS.app/Contents"
+if [[ "${1:-}" == --attach ]]; then
+    [[ $# == 2 ]] || { echo 'Usage: ./moss --attach SOCKET' >&2; exit 2; }
+    exec "$bundle/MacOS/Electron" --connect "$2"
+fi
+vm="$root/target/checkpoint/vm"
+rom="$root/target/checkpoint/boot-rom.moss"
+if [[ ! -x "$vm" || ! -f "$rom" ]]; then
+    echo "Build the VM and firmware with scripts/build-machine.sh first." >&2
+    exit 1
+fi
+if [[ $# == 0 || ( $# == 1 && "${1:-}" == --mute ) ]]; then
+    set -- "$@" --disk "$root/disks/mossmon/mossmon.mdsk" --terminal --run --screen
+fi
+args=(--rom "$rom")
+for arg in "$@"; do
+    if [[ "$arg" == --screen ]]; then
+        args+=(--screen "$bundle/MacOS/Electron")
+    elif [[ "$arg" == --help || "$arg" == -h ]]; then
+        echo './moss supplies the built ROM and packaged display for --screen.'
+        echo 'Attach later: ./moss --attach SOCKET'
+        echo 'Example: ./moss --disk disks/mossmon/mossmon.mdsk --run --screen'
+        exec "$vm" --help
+    else
+        args+=("$arg")
+    fi
+done
+exec "$vm" "${args[@]}"

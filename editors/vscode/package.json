@@ -1,0 +1,27 @@
+{
+  "name": "moss16-assembly",
+  "displayName": "0xM0SS Assembly",
+  "description": "Syntax highlighting for 0xM0SS .masm files",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "publisher": "moss16",
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "moss16-assembly",
+        "aliases": ["0xM0SS Assembly"],
+        "extensions": [".masm"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "moss16-assembly",
+        "scopeName": "source.moss16-assembly",
+        "path": "./syntaxes/moss16-assembly.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From key to note — 0xM0SS Manual</title><link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>From key to note</h1>
+<p>Boot MOSSMON, insert <code>Disks/mossmon/programs/instrument.mdsk</code>, enter <kbd>L</kbd> and then <kbd>J 3400</kbd>. Hold A, press S, release S, and finally release A. You should hear C4, D4, C4, then silence.</p>
+<h2 id="held">Who remembers the keys?</h2><p>The controller queues four transitions in order: <code>04 16 96 84</code>. Instrument tests D004 bit 0 and consumes each event at D003. The program maintains an ordered list of held notes in RAM. A make brings that note to the front of the sound choice. A release removes it. When S leaves the list, A is still there. A controller event of FF clears the held state. Escape silences the device and returns to MOSSMON. Look up other keys in the <a href="../reference/keyboard.html#escape">keyboard table</a>.</p>
+<h2 id="period">What sets the pitch?</h2><p>The guest writes a 16-bit half-period at D010–D011 and sets bit 0 at D012 to open the gate. For a nonzero half-period N, the device flips its output every N machine ticks, giving a frequency of 4,024,320 / (2 × N) Hz. Instrument uses 7,691 ticks for C4 and 6,852 for D4. The CPU can go back to polling while the peripheral counts the ticks.</p>
+<p>Try A4 directly at the monitor with these four commands. Listen after the third command, then enter the fourth to close the gate.</p><pre>M D010 11
+M D011 DD
+M D012 01
+M D012 00</pre><p>11DD is 4,573 ticks, about 440 Hz. Opening a closed gate starts the high half-wave. Updating the period during a held note supplies the next half-wave count. Gate off or a zero period produces silence. The host plays samples at 48 kHz. Machine → Mute controls playback while the guest’s registers and clock continue to work.</p>
+</main>
+</body></html>

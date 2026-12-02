@@ -1,0 +1,52 @@
+; One exchange per boot: send four bytes, display four reply bytes.
+.const REQUEST     0x0100
+.const UART_DATA   0xD000
+.const UART_STATUS 0xD001
+.const SCREEN      0x8000
+.const VDU_FLAGS   0x8400
+
+.macro set_u16 reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 0xFF)
+.endmacro
+
+.org 0
+start:
+    @set_u16 R2, VDU_FLAGS
+    MOVI R14, 1
+    STB R2
+    @set_u16 R2, UART_DATA
+    @set_u16 R3, UART_STATUS
+    @set_u16 R4, REQUEST
+    @set_u16 R5, SCREEN
+    MOVI R6, 4
+
+send_byte:
+    LDB R3
+    ANDI R14, 2             ; TX has room
+    CMPI R14, 0
+    BEQ send_byte
+    LDB R4
+    STB R2
+    ADDI R4, 1
+    SUBI R6, 1
+    CMPI R6, 0
+    BNE send_byte
+
+    MOVI R6, 4
+receive_byte:
+    LDB R3
+    ANDI R14, 1             ; RX has data
+    CMPI R14, 0
+    BEQ receive_byte
+    LDB R2
+    STB R5
+    ADDI R5, 1
+    SUBI R6, 1
+    CMPI R6, 0
+    BNE receive_byte
+done:
+    JMP done
+
+.org REQUEST
+    .string "PING"

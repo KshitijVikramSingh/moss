@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard byte table — 0xM0SS Manual</title><link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Keyboard byte table</h1>
+<p>With the screen focused, a press queues a make byte at D003 and release queues the same byte with bit 7 set. D004 bit 0 indicates data ready. Read once per transition. The table shows hex bytes and the US layout used by MOSSMON. A dash marks a key handled as state or yielding no character.</p>
+<p id="escape">Escape makes 29, breaks A9, and translates to 1B on press. Left and right Shift update modifier state. Caps Lock swaps case for letters and Shift reverses that choice. Releases produce no character. Focus loss with keys held sends FF (all keys up). The eight-byte queue also inserts FF when it recovers from overflow. Host key repeat is ignored.</p><table><thead><tr><th scope="col">Key position</th><th scope="col">Make</th><th scope="col">Release</th><th scope="col">Plain</th><th scope="col">Shift</th></tr></thead><tbody>
+<tr><td>A</td><td>04</td><td>84</td><td>61 <code>a</code></td><td>41 <code>A</code></td></tr>
+<tr><td>B</td><td>05</td><td>85</td><td>62 <code>b</code></td><td>42 <code>B</code></td></tr>
+<tr><td>C</td><td>06</td><td>86</td><td>63 <code>c</code></td><td>43 <code>C</code></td></tr>
+<tr><td>D</td><td>07</td><td>87</td><td>64 <code>d</code></td><td>44 <code>D</code></td></tr>
+<tr><td>E</td><td>08</td><td>88</td><td>65 <code>e</code></td><td>45 <code>E</code></td></tr>
+<tr><td>F</td><td>09</td><td>89</td><td>66 <code>f</code></td><td>46 <code>F</code></td></tr>
+<tr><td>G</td><td>0A</td><td>8A</td><td>67 <code>g</code></td><td>47 <code>G</code></td></tr>
+<tr><td>H</td><td>0B</td><td>8B</td><td>68 <code>h</code></td><td>48 <code>H</code></td></tr>
+<tr><td>I</td><td>0C</td><td>8C</td><td>69 <code>i</code></td><td>49 <code>I</code></td></tr>
+<tr><td>J</td><td>0D</td><td>8D</td><td>6A <code>j</code></td><td>4A <code>J</code></td></tr>
+<tr><td>K</td><td>0E</td><td>8E</td><td>6B <code>k</code></td><td>4B <code>K</code></td></tr>
+<tr><td>L</td><td>0F</td><td>8F</td><td>6C <code>l</code></td><td>4C <code>L</code></td></tr>
+<tr><td>M</td><td>10</td><td>90</td><td>6D <code>m</code></td><td>4D <code>M</code></td></tr>
+<tr><td>N</td><td>11</td><td>91</td><td>6E <code>n</code></td><td>4E <code>N</code></td></tr>
+<tr><td>O</td><td>12</td><td>92</td><td>6F <code>o</code></td><td>4F <code>O</code></td></tr>
+<tr><td>P</td><td>13</td><td>93</td><td>70 <code>p</code></td><td>50 <code>P</code></td></tr>
+<tr><td>Q</td><td>14</td><td>94</td><td>71 <code>q</code></td><td>51 <code>Q</code></td></tr>
+<tr><td>R</td><td>15</td><td>95</td><td>72 <code>r</code></td><td>52 <code>R</code></td></tr>
+<tr><td>S</td><td>16</td><td>96</td><td>73 <code>s</code></td><td>53 <code>S</code></td></tr>
+<tr><td>T</td><td>17</td><td>97</td><td>74 <code>t</code></td><td>54 <code>T</code></td></tr>
+<tr><td>U</td><td>18</td><td>98</td><td>75 <code>u</code></td><td>55 <code>U</code></td></tr>
+<tr><td>V</td><td>19</td><td>99</td><td>76 <code>v</code></td><td>56 <code>V</code></td></tr>
+<tr><td>W</td><td>1A</td><td>9A</td><td>77 <code>w</code></td><td>57 <code>W</code></td></tr>
+<tr><td>X</td><td>1B</td><td>9B</td><td>78 <code>x</code></td><td>58 <code>X</code></td></tr>
+<tr><td>Y</td><td>1C</td><td>9C</td><td>79 <code>y</code></td><td>59 <code>Y</code></td></tr>
+<tr><td>Z</td><td>1D</td><td>9D</td><td>7A <code>z</code></td><td>5A <code>Z</code></td></tr>
+<tr><td>1</td><td>1E</td><td>9E</td><td>31 <code>1</code></td><td>21 <code>!</code></td></tr>
+<tr><td>2</td><td>1F</td><td>9F</td><td>32 <code>2</code></td><td>40 <code>@</code></td></tr>
+<tr><td>3</td><td>20</td><td>A0</td><td>33 <code>3</code></td><td>23 <code>#</code></td></tr>
+<tr><td>4</td><td>21</td><td>A1</td><td>34 <code>4</code></td><td>24 <code>$</code></td></tr>
+<tr><td>5</td><td>22</td><td>A2</td><td>35 <code>5</code></td><td>25 <code>%</code></td></tr>
+<tr><td>6</td><td>23</td><td>A3</td><td>36 <code>6</code></td><td>5E <code>^</code></td></tr>
+<tr><td>7</td><td>24</td><td>A4</td><td>37 <code>7</code></td><td>26 <code>&amp;</code></td></tr>
+<tr><td>8</td><td>25</td><td>A5</td><td>38 <code>8</code></td><td>2A <code>*</code></td></tr>
+<tr><td>9</td><td>26</td><td>A6</td><td>39 <code>9</code></td><td>28 <code>(</code></td></tr>
+<tr><td>0</td><td>27</td><td>A7</td><td>30 <code>0</code></td><td>29 <code>)</code></td></tr>
+<tr><td>Enter</td><td>28</td><td>A8</td><td>0D</td><td>0D</td></tr>
+<tr><td>Escape</td><td>29</td><td>A9</td><td>1B</td><td>1B</td></tr>
+<tr><td>Backspace</td><td>2A</td><td>AA</td><td>08</td><td>08</td></tr>
+<tr><td>Tab</td><td>2B</td><td>AB</td><td>09</td><td>09</td></tr>
+<tr><td>Space</td><td>2C</td><td>AC</td><td>20</td><td>20</td></tr>
+<tr><td>Minus</td><td>2D</td><td>AD</td><td>2D <code>-</code></td><td>5F <code>_</code></td></tr>
+<tr><td>Equal</td><td>2E</td><td>AE</td><td>3D <code>=</code></td><td>2B <code>+</code></td></tr>
+<tr><td>BracketLeft</td><td>2F</td><td>AF</td><td>5B <code>[</code></td><td>7B <code>{</code></td></tr>
+<tr><td>BracketRight</td><td>30</td><td>B0</td><td>5D <code>]</code></td><td>7D <code>}</code></td></tr>
+<tr><td>Backslash</td><td>31</td><td>B1</td><td>5C <code>\</code></td><td>7C <code>|</code></td></tr>
+<tr><td>Semicolon</td><td>33</td><td>B3</td><td>3B <code>;</code></td><td>3A <code>:</code></td></tr>
+<tr><td>Quote</td><td>34</td><td>B4</td><td>27 <code>&#x27;</code></td><td>22 <code>&quot;</code></td></tr>
+<tr><td>Backquote</td><td>35</td><td>B5</td><td>60 <code>`</code></td><td>7E <code>~</code></td></tr>
+<tr><td>Comma</td><td>36</td><td>B6</td><td>2C <code>,</code></td><td>3C <code>&lt;</code></td></tr>
+<tr><td>Period</td><td>37</td><td>B7</td><td>2E <code>.</code></td><td>3E <code>&gt;</code></td></tr>
+<tr><td>Slash</td><td>38</td><td>B8</td><td>2F <code>/</code></td><td>3F <code>?</code></td></tr>
+<tr><td>CapsLock</td><td>39</td><td>B9</td><td>—</td><td>—</td></tr>
+<tr><td>F1</td><td>3A</td><td>BA</td><td>91</td><td>91</td></tr>
+<tr><td>F2</td><td>3B</td><td>BB</td><td>92</td><td>92</td></tr>
+<tr><td>F3</td><td>3C</td><td>BC</td><td>93</td><td>93</td></tr>
+<tr><td>F4</td><td>3D</td><td>BD</td><td>94</td><td>94</td></tr>
+<tr><td>F5</td><td>3E</td><td>BE</td><td>95</td><td>95</td></tr>
+<tr><td>F6</td><td>3F</td><td>BF</td><td>96</td><td>96</td></tr>
+<tr><td>F7</td><td>40</td><td>C0</td><td>97</td><td>97</td></tr>
+<tr><td>F8</td><td>41</td><td>C1</td><td>98</td><td>98</td></tr>
+<tr><td>F9</td><td>42</td><td>C2</td><td>99</td><td>99</td></tr>
+<tr><td>F10</td><td>43</td><td>C3</td><td>9A</td><td>9A</td></tr>
+<tr><td>F11</td><td>44</td><td>C4</td><td>9B</td><td>9B</td></tr>
+<tr><td>F12</td><td>45</td><td>C5</td><td>9C</td><td>9C</td></tr>
+<tr><td>Insert</td><td>49</td><td>C9</td><td>84</td><td>84</td></tr>
+<tr><td>Home</td><td>4A</td><td>CA</td><td>85</td><td>85</td></tr>
+<tr><td>PageUp</td><td>4B</td><td>CB</td><td>87</td><td>87</td></tr>
+<tr><td>Delete</td><td>4C</td><td>CC</td><td>7F</td><td>7F</td></tr>
+<tr><td>End</td><td>4D</td><td>CD</td><td>86</td><td>86</td></tr>
+<tr><td>PageDown</td><td>4E</td><td>CE</td><td>88</td><td>88</td></tr>
+<tr><td>ArrowRight</td><td>4F</td><td>CF</td><td>83</td><td>83</td></tr>
+<tr><td>ArrowLeft</td><td>50</td><td>D0</td><td>82</td><td>82</td></tr>
+<tr><td>ArrowDown</td><td>51</td><td>D1</td><td>81</td><td>81</td></tr>
+<tr><td>ArrowUp</td><td>52</td><td>D2</td><td>80</td><td>80</td></tr>
+<tr><td>ShiftLeft</td><td>70</td><td>F0</td><td>—</td><td>—</td></tr>
+<tr><td>ShiftRight</td><td>71</td><td>F1</td><td>—</td><td>—</td></tr></tbody></table><p>GETCHAR waits for a character. POLLCHAR can return zero after processing a release. Instrument reads the raw queue to hear both press and release. See <a href="../how-moss-works/instrument.html">From key to note</a>.</p>
+</main>
+</body></html>

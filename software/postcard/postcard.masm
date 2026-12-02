@@ -1,0 +1,139 @@
+; Change a line, swap a glyph in a ribbon, then build and boot your card.
+.boot start
+.org 0x2200
+greeting:
+    .string "Wish you were here."
+signature:
+    .string "Greetings from 0xMOSS!"
+
+; Each ribbon repeats eight character-ROM cells. Spaces are part of the rhythm.
+ribbons:
+    .ascii "\x03   \x04   "     ; hearts and diamonds
+    .ascii "  \x0D \x0E   "     ; a pair of notes
+    .ascii "\x0F   \xF8   "     ; sun and small ring
+    .ascii " \x06   \x05  "     ; spades and clubs
+.const BEAT 12                    ; video frames per one-cell shift
+
+.const SCREEN 0x8000
+.const FLAGS 0x8400
+.const SCAN_STATUS 0x9002
+.macro address reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 255)
+.endmacro
+
+start:
+    @address R2, FLAGS
+    MOVI R14, 1
+    STB R2                       ; show text and hide the cursor
+
+    @address R2, (SCREEN + 10 * 32 + 21)
+    @address R3, stamp
+    MOVI R4, 3
+stamp_row:
+    MOVI R5, 7
+stamp_cell:
+    LDB R3
+    STB R2
+    INC R2
+    INC R3
+    DEC R5
+    CMPI R5, 0
+    BNE stamp_cell
+    ADDI R2, 25                  ; advance to the same column next row
+    DEC R4
+    CMPI R4, 0
+    BNE stamp_row
+
+    @address R2, (SCREEN + 15 * 32)
+    @address R3, greeting
+    JAL centered_line
+    @address R2, (SCREEN + 17 * 32)
+    @address R3, signature
+    JAL centered_line
+    MOVI R8, 0                   ; animation phase, modulo eight
+animate:
+    @address R2, (SCREEN + 32)
+    MOV R12, R8
+    JAL draw_ribbons
+    @address R2, (SCREEN + 22 * 32)
+    MOVI R12, 0
+    SUB R12, R8                   ; lower ribbons travel the other way
+    JAL draw_ribbons
+    MOVI R9, (BEAT)
+    @address R6, SCAN_STATUS
+wait_visible:
+    LDB R6
+    ANDI R14, 2
+    CMPI R14, 0
+    BNE wait_visible
+wait_blank:
+    LDB R6
+    ANDI R14, 2
+    CMPI R14, 0
+    BEQ wait_blank
+    DEC R9
+    CMPI R9, 0
+    BNE wait_visible
+    INC R8
+    ANDI R8, 7
+    JMP animate
+
+; Draw four 30-cell rows, leaving one empty row between ribbons.
+draw_ribbons:
+    @address R3, ribbons
+    MOVI R4, 4
+ribbon_row:
+    MOV R5, R12
+    MOVI R6, 30
+ribbon_cell:
+    ANDI R5, 7
+    MOV R10, R3
+    ADD R10, R5
+    LDB R10
+    STB R2
+    INC R2
+    INC R5
+    DEC R6
+    CMPI R6, 0
+    BNE ribbon_cell
+    ADDI R2, 34
+    ADDI R3, 8
+    DEC R4
+    CMPI R4, 0
+    BNE ribbon_row
+    RET
+
+; R2 points to the row, R3 to the message. Fit up to 30 visible cells.
+centered_line:
+    MOV R4, R3
+    MOVI R5, 0
+measure:
+    LDB R4
+    CMPI R14, 0
+    BEQ position
+    INC R4
+    INC R5
+    CMPI R5, 30
+    BNE measure
+position:
+    MOVI R6, 30
+    SUB R6, R5
+    SHRI R6, 1
+    ADD R2, R6
+write_line:
+    CMPI R5, 0
+    BEQ done
+    LDB R3
+    STB R2
+    INC R3
+    INC R2
+    DEC R5
+    JMP write_line
+done:
+    RET
+
+stamp:
+    .ascii "\xC4\xC4\xC4\xC4\xC2\xC4\xBF"
+    .ascii " \xC4\xC4\xC4\xB4\x03\xB3"
+    .ascii "    \xC0\xC4\xD9"

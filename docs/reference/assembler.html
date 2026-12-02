@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assembly desk reference — 0xM0SS Manual</title><link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Assembly desk reference</h1>
+<p>Use decimal (<code>65</code>) or hexadecimal (<code>0x41</code>) for a byte. Define a label on its own line with <code>name:</code> and refer to it as <code>name</code>. Use a semicolon for a source comment. Registers and instruction names accept either case. Spell directives in lowercase.</p>
+<h2 id="directives">Directives</h2><table><thead><tr><th scope="col">Source</th><th scope="col">Result</th></tr></thead><tbody>
+<tr id="directive-org"><td><code>.org 0x3000</code></td><td>Set the destination of the next emitted byte. Another origin starts a new location.</td></tr>
+<tr id="directive-entry"><td><code>.entry echo / <span id="directive-boot">.boot start</span></code></td><td>Choose one declaration for a callable or bootable entry, respectively. Omit both for a load-only image.</td></tr>
+<tr id="directive-const"><td><code>.const CELL 0x8000</code></td><td>Give a value a name.</td></tr>
+<tr id="directive-byte"><td><code>.byte 0x41, 0x42</code></td><td>Emit 41 42 in source order.</td></tr>
+<tr id="directive-word"><td><code>.word 0x1234, 0xABCD</code></td><td>Emit 12 34 AB CD, high byte first within each word.</td></tr>
+<tr id="directive-ascii"><td><code>.ascii &quot;Hi&quot;</code></td><td>Emit 48 69.</td></tr>
+<tr id="directive-string"><td><code>.string &quot;Hi&quot;</code></td><td>Emit 48 69 00.</td></tr>
+<tr id="directive-fill"><td><code>.fill 3, 0x20</code></td><td>Emit 20 20 20.</td></tr>
+<tr id="directive-align"><td><code>.align 4</code></td><td>Emit zeros up to the next address divisible by four. At an aligned address this emits nothing.</td></tr>
+<tr id="directive-include"><td><code>.include &quot;keymap.masm&quot;</code></td><td>Expand the file at this point. Resolve its path relative to the including source. Labels share the build’s namespace.</td></tr>
+<tr id="directive-macro"><td><code>.macro … / <span id="directive-endmacro">.endmacro</span></code></td><td>Define a source expansion with named parameters. Invoke with @name as shown below.</td></tr></tbody></table><p>Inside byte strings use <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\0</code>, <code>\\</code> or <code>\xHH</code>. Use <code>\x22</code> for a double quote. For example <code>.ascii "A\x03"</code> emits <code>41 03</code>.</p>
+<h2 id="expressions">Expressions and macros</h2><p>Group an operand expression in parentheses. From tightest to loosest, the evaluator applies <code>~</code>, then <code>* / %</code>, then <code>+ -</code>, then <code>&lt;&lt; &gt;&gt;</code>, then <code>&amp; ^ |</code>. Operators on the same binary tier group left to right. Integer division rounds down.</p><pre>.macro address reg, value
+    LDHI reg, (value &gt;&gt; 8)
+    LDLO reg, (value &amp; 0xFF)
+.endmacro
+
+@address R2, 0x8000</pre><p>This expands to two instructions, loading 80 and 00 into the two halves of R2. See the <a href="isa.html#programmer">CPU programmer’s card</a> for operand roles and <a href="../writing-software/build.html">From project to disk</a> for the build root and outputs.</p>
+</main>
+</body></html>

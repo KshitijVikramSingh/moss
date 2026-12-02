@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the 0xM0SS CPU executes an instruction — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head>
+<body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>How the CPU executes an instruction</h1>
+<p>Open the debugger in 0xM0SS with <kbd>⌘D</kbd> and choose <strong>Machine → Reset and Pause</strong> (<kbd>⌘⇧R</kbd>). This restarts the guest computer. The program counter (<code>PC</code>) now points to <code>C000</code>, where the boot ROM supplies the first instruction. The debugger shows <code>39 02 84</code> alongside <code>LDHI R2, 0x84</code>. Both describe the operation about to run. Addresses and bytes below are hexadecimal.</p>
+<h2 id="read-the-first-three-bytes">Read the first three bytes</h2>
+<p>The CPU reads the byte at PC through the bus. The instruction set gives opcode <code>39</code> the operation <code>LDHI</code> and a length of three bytes. That tells the decoder how to read the next two bytes. At <code>C001</code>, <code>02</code> selects register R2. At <code>C002</code>, <code>84</code> is the value supplied by the instruction itself, called an <em>immediate</em>.</p>
+<p>Choose <strong>Step Instruction</strong> (<kbd>⌘.</kbd>). The CPU advances PC by three and executes the operation. <code>LDHI</code> replaces the high byte of the 16-bit register and preserves its low byte. R2 started at <code>0000</code>, so it now holds <code>8400</code>. The debugger shows the next instruction at <code>C003</code>.</p>
+<h2 id="follow-the-first-device-write">Follow the first device write</h2>
+<p>Step three more times. Read each row as the state change caused by executing the instruction at the address on the left.</p>
+<pre>PC    Bytes     Instruction      Effect
+C000  39 02 84  LDHI R2, 0x84    R2  = 8400
+C003  3A 02 00  LDLO R2, 0x00    R2  = 8400
+C006  30 0E 01  MOVI R14, 0x01   R14 = 0001
+C009  43 02     STB R2           [8400] = 01</pre>
+<p>The second instruction explicitly sets the low byte to zero. In the firmware source, the single line <code>@set_u16 R2, FLAGS</code> expands to that pair of high-byte and low-byte loads. The debugger therefore takes two steps through that line.</p>
+<p>At <code>C009</code>, <a href="../reference/isa.html#op-stb"><code>STB R2</code></a> takes its destination address from R2 and its data byte from the low eight bits of R14. R14 is implicit in this instruction’s encoding, so the store needs just two bytes. The next PC is <code>C00B</code>. Click the value of R2 in the debugger and inspect <code>8400</code>. The bus routes this address to the VDU’s flags register. The <a href="../reference/memory-map.html">memory map</a> lists the device at each address. Its value has changed from <code>07</code> to <code>01</code>, leaving text enabled and turning off the cursor. The glyphs themselves live in the <a href="screen.html">screen map</a>.</p>
+<h2 id="watch-a-call-change-the-next-address">Watch a call change the next address</h2>
+<p>Step twice more. The firmware builds <code>3C17</code> in R14 for the startup note. At <code>C011</code> the debugger shows <code>54 C1 8D</code>. Opcode <code>54</code> is <code>JAL</code>, and the two operand bytes form the address <code>C18D</code>, labelled <code>chirp</code> in this ROM.</p>
+<p>Before stepping, predict two addresses. Where will execution go now? Where should it resume when the sound routine returns?</p>
+<p>Step once. PC reads <code>C18D</code>. R7, the stack pointer, has moved from <code>7FFE</code> to <code>7FFC</code>. Click its value to find <code>C0 14</code> in RAM. This is the address immediately after the three-byte call. The CPU advanced PC, saved that address on the stack, then set PC to the call target. When <code>chirp</code> executes <code>RET</code>, the CPU reads the saved address back into PC and advances the stack pointer by two.</p>
+<p>Continue with <a href="../walkthroughs/reading-the-debugger.html">Follow a reset in the debugger</a> to see the routine use R14 to program the beeper, then watch the firmware wait for the disk drive.</p>
+<h2 id="follow-a-vertical-blank-into-a-handler">Follow a vertical blank into a handler</h2>
+<p>Suppose the foreground loop is about to fetch at <code>3400</code> and R7 is <code>7FFE</code>. Your program has installed a routine at <code>3600</code> and written <code>36 00</code> at <code>FFF4</code> before enabling bit 1 at <code>9000</code>. When scanout reaches line 240 it raises VBLANK. At the instruction boundary the CPU moves R7 to <code>7FEC</code> and stores <code>34 00</code> at the start of the frame. It reads the handler address from <code>FFF4</code> and fetches its first instruction at <code>3600</code>.</p>
+<p>The handler can count frames by incrementing a byte in RAM. If it uses R14 for the load and store, it must push R14 first and pop it afterwards. RTI restores the interrupted comparison and returns to <code>3400</code>, where the foreground loop picks up with its original registers. The <a href="../reference/isa.html#interrupts">interrupt reference</a> gives the frame offsets and the rules for software requests and faults.</p>
+<p>Look up instruction bytes, operands, and comparison rules in the <a href="../reference/isa.html">ISA cheat sheet</a>.</p>
+</main>
+</body></html>

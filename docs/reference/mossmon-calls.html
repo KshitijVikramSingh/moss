@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOSSMON call reference — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>MOSSMON call reference</h1>
+<p>These three console routines are available while MOSSMON occupies low RAM. Call the fixed address with <code>JAL</code>. Each slot holds a jump to the implementation, so a caller can use the same address when the monitor’s internal code moves.</p>
+<table><thead><tr><th>Address</th><th>Call</th><th>Inputs and results</th><th>Other state the call may change</th></tr></thead><tbody>
+<tr><td>0F00</td><td>GETCHAR</td><td>Wait for a translated character. Return its byte in R2.</td><td>R14, comparison flags</td></tr>
+<tr><td>0F03</td><td>PUTCHAR</td><td>Write the low byte of R2 to the VDU. Decimal 10 starts a new line.</td><td>R2–R6, R14, comparison flags</td></tr>
+<tr><td>0F06</td><td>POLLCHAR</td><td>Process at most one keyboard transition. Return a translated byte in R2, or zero if this call produced no character.</td><td>R14, comparison flags</td></tr>
+</tbody></table>
+<h2 id="entry-and-return">Entry and return</h2>
+<p>Place code and data records wholly within <code>2200–6FFF</code> and declare the callable label with <code>.entry</code>. At the prompt, <kbd>L</kbd> reads the disk on UART 0 and reports the loaded entry. <kbd>J addr</kbd> invokes the address you supply. R7 points to a shared downward-growing stack with a monitor continuation on top. Initialize the working registers you need.</p>
+<p>Balance your calls and pushes, clean up any devices your program took over, and execute <code>RET</code>. MOSSMON resumes its input loop and clears momentary Shift state. Echo leaves its output visible. Snake restores the screen it saved. Instrument silences the beeper.</p>
+<h2 id="keyboard-ownership">Keyboard ownership</h2>
+<p>GETCHAR and POLLCHAR consume the same controller queue, applying MOSSMON’s US key layout. Enter yields <code>0D</code>, Backspace <code>08</code>, and Escape <code>1B</code>. Escape cancels a command while MOSSMON reads the prompt. A running application decides what to do with that byte. Keyboard and Snake use it to return. The supplied Echo passes it to PUTCHAR.</p>
+<p>For individual presses and releases, read the controller directly as Instrument does. Each raw read at <code>D003</code> consumes a transition that would otherwise be available to the console calls. See the <a href="memory-map.html">memory map</a> for controller status and <a href="../writing-software/callable-program.html">Write a program for MOSSMON</a> for a complete returning guest.</p>
+<p>Find translated characters and raw transitions in the <a href="keyboard.html#escape">keyboard byte table</a>.</p>
+<h2 id="examples">Calls in the supplied programs</h2>
+<p>Insert a program disk with MOSSMON running, enter <kbd>L</kbd>, then use <kbd>J</kbd> with the reported entry. To read the source in Studio, open the matching project under <code>Examples/mossmon/programs/</code>.</p>
+<table><thead><tr><th>Program and entry</th><th>Input and return behavior</th></tr></thead><tbody>
+<tr><td>Echo at <code>3000</code></td><td>GETCHAR waits for one character. Echo prints it and a newline, then returns. Follow the calls in <a href="../writing-software/callable-program.html">Write a program for MOSSMON</a>.</td></tr>
+<tr><td>Keyboard at <code>3400</code></td><td>Keyboard clears the display and places the cursor below its controls. GETCHAR supplies the keys. Arrows move the cursor, typing overwrites a cell, Enter starts a new row, and Backspace erases the previous cell. Escape returns.</td></tr>
+<tr><td>Snake at <code>3400</code></td><td>Snake polls with POLLCHAR between moves. Escape restores the saved display and returns during play or after game over. At game over, R or r starts a fresh round. See <a href="../walkthroughs/using-mossmon.html">Run Snake from MOSSMON</a>.</td></tr>
+<tr><td>Instrument at <code>3400</code></td><td>Instrument consumes raw transitions so it can track held keys. A S D F G H J K play C4 through C5. The newest held key sounds. Releasing it resumes the previous held note. Escape closes the beeper gate before returning. See <a href="../how-moss-works/instrument.html">From key to note</a>.</td></tr>
+</tbody></table>
+<p>For a raw reader, poll bit 0 at D004 before reading D003. The focused screen sends FF if it loses focus with keys held. A FIFO overflow discards stale transitions and queues FF before the arriving byte. Treat FF as “all keys up.” The <a href="keyboard.html">keyboard byte table</a> lists the make and release codes, including the two Shift keys.</p>
+</main>
+</body></html>

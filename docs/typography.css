@@ -1,0 +1,11 @@
+/* Commit Mono v1.143, distributed with its license in fonts/OFL.txt. */
+@font-face {
+    font-family: "Commit Mono";
+    src: url("./fonts/CommitMono.woff2") format("woff2");
+    font-weight: 400 600;
+    font-display: swap;
+}
+:root {
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "Commit Mono", ui-monospace, Menlo, monospace;
+}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build your first Postcard — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head>
+<body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Build your first Postcard</h1>
+<p>Postcard boots straight into a greeting framed by moving rows of characters. You’ll change one line of assembly in 0xM0SS Studio, build a disk, and see your words on the 0xM0SS screen.</p>
+<h2 id="open-a-working-copy">Open a working copy</h2>
+<p>Open <strong>0xM0SS Studio.app</strong> and choose <strong>Open Example…</strong>. Select the <code>postcard</code> folder inside the installed <code>Examples</code> directory. Studio copies it into your projects directory. If you’ve already imported Postcard, open your copy from the project picker.</p>
+<h2 id="write-your-greeting">Write your greeting</h2>
+<p>Open <code>postcard.masm</code> in the file tree. Under <code>greeting:</code>, replace <code>Wish you were here.</code> with your message. Keep the quotation marks and use up to 30 plain ASCII characters so the line fits. For example, the first few lines can read</p>
+<pre>.boot start
+.org 0x2200
+greeting:
+    .string "Hello from my desk."
+signature:
+    .string "Greetings from 0xMOSS!"</pre>
+<p>The two strings sit near the beginning of the image. The <code>.boot start</code> directive names the code the firmware should run after loading it.</p>
+<h2 id="build-the-disk">Build the disk</h2>
+<p>Save with <kbd>⌘S</kbd>, then choose <strong>Build → Build Project</strong> (<kbd>⌘B</kbd>). The project’s <code>moss.toml</code> tells the assembler to build <code>postcard.masm</code> into <code>build/</code>. Your finished disk is <code>build/postcard.mdsk</code> inside your working copy. To find it in Finder, choose <strong>Project → Open Projects Directory</strong>, then open <code>postcard/build</code>.</p>
+<h2 id="boot-your-card">Boot your card</h2>
+<p>Switch to 0xM0SS, or choose <strong>File → Open 0xM0SS</strong> in Studio. In 0xM0SS, press <kbd>⌘O</kbd> and select the <code>postcard.mdsk</code> you just built. Choose <strong>Machine → Reset</strong> (<kbd>⌘R</kbd>). The firmware loads your disk and jumps to <code>start</code>. Your greeting should appear above the signature.</p>
+<p>If the screen still says <samp>Wish you were here.</samp>, check the path you inserted. The copy under <code>Disks/postcard/</code> contains the supplied greeting. After each edit, save, build, insert the freshly built disk again, and reset.</p>
+<h2 id="return-to-the-monitor">Return to the monitor</h2>
+<p>Insert <code>Disks/mossmon/mossmon.mdsk</code> and reset. At the <code>&gt;</code> prompt you can <a href="using-mossmon.html">load Snake with MOSSMON</a>.</p>
+<p>To follow a letter from the source string to its screen cell, continue with <a href="../writing-software/assembly.html">Reading 0xM0SS assembly</a>.</p>
+<p><a href="../writing-software/build.html">From project to disk</a> explains the manifest, assembler, and build outputs.</p>
+<p>Next, <a href="../writing-software/callable-program.html">write a program for MOSSMON</a> that gives control back to the prompt.</p>
+<p>Choose a decoration from the <a href="../reference/glyphs.html">VDU glyph chart</a>.</p>
+</main>
+</body></html>

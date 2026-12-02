@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>0xM0SS Debugger</title><link rel="stylesheet" href="./tools.css"></head>
+<body><main class="inspection">
+    <div id="screen-slot" hidden></div>
+    <header class="bar">
+        <span>PC <output id="pc">—</output></span>
+        <span aria-label="Instruction"><output id="instruction">—</output> <span id="bytes" title="Instruction bytes"></span></span>
+        <div class="machine-actions">
+            <button id="execution" disabled aria-label="Pause"></button>
+            <button id="inspect" disabled aria-label="Capture Snapshot"></button>
+        </div>
+    </header>
+    <div class="inspector-scroll" tabindex="0" aria-label="Registers and memory">
+        <div class="cpu"><table aria-label="CPU registers"><tbody id="snapshot-body"></tbody></table></div>
+        <div class="dump"><table aria-label="Memory dump"><tbody id="memdump-body"></tbody></table></div>
+    </div>
+</main><script type="module" src="./debugger.ts"></script><script type="module" src="./snapshot.ts"></script></body></html>

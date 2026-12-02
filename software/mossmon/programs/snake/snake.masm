@@ -1,0 +1,459 @@
+; Snake. Eat pickups to grow. Arrow keys steer. Esc returns to MOSSMON.
+.entry start
+.const SCREEN 0x8000
+.const VDU_FLAGS 0x8400
+.const SCAN_STATUS 0x9002
+.const POLLCHAR 0x0F06
+.const BEEP_PERIOD 0xD010     ; half-period in machine ticks, big endian
+.const BEEP_GATE 0xD012
+.const STEP_TONE 14373        ; 140 Hz at 4024320 Hz
+.const FOOD_TONE 3593         ; 560 Hz
+.const FRAMES_PER_MOVE 9
+.const BOP_SPACING 9         ; minimum frames from last sound to an ordinary footstep
+.const START_X 15
+.const START_Y 15
+; Guest scratch in ordinary RAM, below the shared stack.
+.const SAVED_SCREEN 0x4000    ; 1024 bytes
+.const SEGMENTS 0x4400        ; circular queue of VDU addresses, tail first
+.const SEGMENTS_END 0x4C00    ; 1024 word slots for at most 808 playable cells
+.const BOP_WAIT 0x4C00        ; frames remaining, just beyond the segment queue
+.const BODY 0x6F               ; 'o'
+.const HEAD 0x40               ; '@'
+
+.macro address reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 0xFF)
+.endmacro
+
+.org 0x3400
+start:
+    @address R6, VDU_FLAGS
+    LDB R6
+    PUSH R14                 ; restore monitor cursor visibility on return
+    ANDI R14, 0xFD
+    STB R6
+    @address R2, SCREEN
+    @address R6, SAVED_SCREEN
+    @address R0, VDU_FLAGS
+save_screen:
+    LDB R2
+    STB R6
+    ADDI R2, 1
+    ADDI R6, 1
+    CMP R2, R0
+    BNE save_screen
+
+new_round:
+    JAL silence
+    @address R6, BOP_WAIT
+    MOVI R14, 0
+    STB R6
+    JAL clear_screen
+    JAL draw_walls
+    MOVI R12, 0              ; one point per food
+
+    MOVI R3, (START_X)
+    MOVI R4, (START_Y)
+    MOVI R5, 0x83            ; pending direction, initially right
+    MOV R1, R5               ; direction of the last actual step
+    @address R8, SEGMENTS    ; next tail to remove
+    MOV R9, R8               ; next queue slot to fill
+    @address R0, SEGMENTS_END
+    @address R2, (SCREEN + START_Y * 32 + START_X - 2)
+    JAL append
+    MOVI R14, (BODY)
+    STB R2
+    ADDI R2, 1
+    JAL append
+    MOVI R14, (BODY)
+    STB R2
+    ADDI R2, 1
+    JAL append
+    MOVI R14, (HEAD)
+    STB R2
+    MOV R10, R2
+    ADDI R10, 4              ; first bite is straight ahead
+    JAL place_food
+
+    @address R6, SCAN_STATUS
+    LDB R6
+    MOV R11, R14
+    ANDI R11, 2              ; previous vertical blank level
+    MOVI R13, (FRAMES_PER_MOVE)
+poll:
+    PUSH R2
+    JAL POLLCHAR
+    MOV R14, R2
+    POP R2
+    CMPI R14, 0x1B
+    BEQ leave
+    CMPI R14, 0x80
+    BLT clock
+    CMPI R14, 0x83
+    BGT clock
+    MOV R6, R1
+    XORI R6, 1               ; opposite of last step would enter the neck
+    CMP R14, R6
+    BEQ clock
+    MOV R5, R14
+    JMP clock
+leave:
+    JMP quit
+clock:
+    @address R6, SCAN_STATUS
+    LDB R6
+    ANDI R14, 2
+    CMP R14, R11
+    BEQ poll
+    MOV R11, R14
+    CMPI R11, 0
+    BEQ poll
+    JAL silence              ; end the previous step sound after one frame
+    @address R6, BOP_WAIT
+    LDB R6
+    CMPI R14, 0
+    BEQ movement_clock
+    SUBI R14, 1
+    STB R6
+movement_clock:
+    SUBI R13, 1
+    CMPI R13, 0
+    BNE poll
+    MOVI R13, (FRAMES_PER_MOVE)
+    CMPI R12, 6
+    BLT pace_set
+    SUBI R13, 1
+    CMPI R12, 12
+    BLT pace_set
+    SUBI R13, 1
+    CMPI R12, 18
+    BLT pace_set
+    SUBI R13, 1
+pace_set:
+    MOVI R14, (BODY)
+    STB R2
+    MOV R1, R5
+    CMPI R5, 0x82
+    BLT vertical
+    MOV R6, R3
+    JAL advance
+    MOV R3, R6
+    JMP move
+vertical:
+    MOV R6, R4
+    JAL advance
+    MOV R4, R6
+move:
+    MOV R2, R4
+    SHLI R2, 5
+    ADD R2, R3
+    @address R6, SCREEN
+    ADD R2, R6
+    CMP R2, R10
+    BEQ draw_head            ; eating keeps the old tail for this step
+    LD R8
+    MOV R6, R14
+    MOVI R14, 32
+    STB R6                   ; entering the departing tail cell is legal
+    ADDI R8, 2
+    CMP R8, R0
+    BNE check_body
+    @address R8, SEGMENTS
+check_body:
+    LDB R2
+    CMPI R14, 32             ; walls and body are both solid
+    BEQ draw_head
+    JMP game_over
+draw_head:
+    JAL append
+    MOVI R14, (HEAD)
+    STB R2
+    CMP R2, R10
+    BNE continue_play
+    @address R14, FOOD_TONE
+    JAL play_step_sound
+    ADDI R12, 1
+    JMP next_food
+continue_play:
+    @address R6, BOP_WAIT
+    LDB R6
+    CMPI R14, 0
+    BNE skip_bop
+    @address R14, STEP_TONE
+    JAL play_step_sound
+skip_bop:
+    JMP poll
+
+; Walk the 32x32 map with an odd stride, visiting every slot once.
+; Skip the cropped rows/columns and any occupied cells.
+next_food:
+    ADDI R10, 197
+    @address R6, VDU_FLAGS
+    CMP R10, R6
+    BLT candidate
+    @address R6, 1024
+    SUB R10, R6
+candidate:
+    CMP R10, R2
+    BEQ board_full
+    @address R6, (SCREEN + 30 * 32)
+    CMP R10, R6
+    BGE next_food
+    MOV R6, R10
+    ANDI R6, 31
+    CMPI R6, 30
+    BGE next_food
+    LDB R10
+    CMPI R14, 32
+    BNE next_food
+    JAL place_food
+    JMP poll
+board_full:
+    JMP won
+
+append:
+    MOV R14, R2
+    ST R9
+    ADDI R9, 2
+    CMP R9, R0
+    BNE appended
+    @address R9, SEGMENTS
+appended:
+    RET
+
+; Arrow codes are up/down/left/right. Odd codes advance, even retreat.
+advance:
+    MOV R14, R5
+    ANDI R14, 1
+    CMPI R14, 0
+    BEQ retreat
+    INC R6
+    CMPI R6, 30
+    BNE advanced
+    MOVI R6, 0
+advanced:
+    RET
+retreat:
+    CMPI R6, 0
+    BNE retreat_one
+    MOVI R6, 30
+retreat_one:
+    SUBI R6, 1
+    RET
+
+; One point per pickup. Cycle heart, note, sun and club as the score rises.
+place_food:
+    @address R6, pickups
+    MOV R14, R12
+    ANDI R14, 3
+    ADD R6, R14
+    LDB R6
+    STB R10
+    RET
+pickups:
+    .ascii "\x03\x0D\x0F\x05"
+
+draw_walls:
+    @address R2, SCREEN
+    @address R3, (SCREEN + 29 * 32)
+    MOVI R14, 0xC9
+    STB R2
+    MOVI R14, 0xC8
+    STB R3
+    MOVI R4, 28
+horizontal_wall:
+    INC R2
+    INC R3
+    MOVI R14, 0xCD
+    ; R4 counts from 28 to 1. Leave cells 12 through 17 open.
+    CMPI R4, 17
+    BGT horizontal_solid
+    CMPI R4, 12
+    BLT horizontal_solid
+    MOVI R14, 32
+horizontal_solid:
+    STB R2
+    STB R3
+    DEC R4
+    CMPI R4, 0
+    BNE horizontal_wall
+    INC R2
+    INC R3
+    MOVI R14, 0xBB
+    STB R2
+    MOVI R14, 0xBC
+    STB R3
+    @address R2, (SCREEN + 32)
+    @address R3, (SCREEN + 32 + 29)
+    MOVI R4, 28
+vertical_wall:
+    MOVI R14, 0xBA
+    ; R4 counts from 28 to 1. Leave cells 12 through 17 open.
+    CMPI R4, 17
+    BGT vertical_solid
+    CMPI R4, 12
+    BLT vertical_solid
+    MOVI R14, 32
+vertical_solid:
+    STB R2
+    STB R3
+    ADDI R2, 32
+    ADDI R3, 32
+    DEC R4
+    CMPI R4, 0
+    BNE vertical_wall
+    RET
+
+; Round-end text is drawn directly to the VDU, leaving the monitor cursor alone.
+game_over:
+    @address R3, loss_text
+    JMP result
+won:
+    @address R3, win_text
+result:
+    JAL clear_screen
+    @address R2, (SCREEN + 12 * 32 + 11)
+    JAL write_text
+    @address R3, score_text
+    @address R2, (SCREEN + 14 * 32 + 11)
+    JAL write_text
+
+    ; A full board is 805 points. Emit up to three decimal digits.
+    MOV R4, R12
+    MOVI R5, 100
+    JAL decimal_digit
+    CMPI R6, 48
+    BEQ tens
+    STB R2
+    ADDI R2, 1
+tens:
+    MOVI R5, 10
+    JAL decimal_digit
+    CMPI R12, 100
+    BGE write_tens
+    CMPI R6, 48
+    BEQ units
+write_tens:
+    STB R2
+    ADDI R2, 1
+units:
+    MOV R14, R4
+    ADDI R14, 48
+    STB R2
+    @address R3, options_text
+    @address R2, (SCREEN + 17 * 32 + 5)
+    JAL write_text
+    @address R14, 6707        ; 300 Hz, then 150 Hz
+    JAL sound
+    MOVI R13, 8
+wait_choice:
+    @address R6, SCAN_STATUS
+    LDB R6
+    ANDI R14, 2
+    CMP R14, R11
+    BEQ choice_key
+    MOV R11, R14
+    CMPI R11, 0
+    BEQ choice_key
+    CMPI R13, 0
+    BEQ choice_key
+    SUBI R13, 1
+    CMPI R13, 4
+    BNE end_phrase
+    @address R14, 13414
+    JAL sound
+    JMP choice_key
+end_phrase:
+    CMPI R13, 0
+    BNE choice_key
+    JAL silence
+choice_key:
+    PUSH R2
+    JAL POLLCHAR
+    MOV R14, R2
+    POP R2
+    CMPI R14, 0x1B
+    BEQ quit
+    ANDI R14, 0xDF           ; accept upper- and lowercase R
+    CMPI R14, 0x52
+    BNE wait_choice
+    JMP new_round
+
+decimal_digit:
+    MOVI R6, 48
+count_digit:
+    CMP R4, R5
+    BLT digit_ready
+    SUB R4, R5
+    ADDI R6, 1
+    JMP count_digit
+digit_ready:
+    MOV R14, R6
+    RET
+
+write_text:
+    LDB R3
+    CMPI R14, 0
+    BEQ text_done
+    STB R2
+    ADDI R2, 1
+    ADDI R3, 1
+    JMP write_text
+text_done:
+    RET
+
+clear_screen:
+    @address R2, SCREEN
+    @address R0, VDU_FLAGS
+    MOVI R14, 32
+clear_cell:
+    STB R2
+    ADDI R2, 1
+    CMP R2, R0
+    BNE clear_cell
+    RET
+
+quit:
+    JAL silence
+    @address R2, SCREEN
+    @address R6, SAVED_SCREEN
+    @address R0, VDU_FLAGS
+restore:
+    LDB R6
+    STB R2
+    ADDI R6, 1
+    ADDI R2, 1
+    CMP R2, R0
+    BNE restore
+    POP R14
+    STB R0
+    RET
+
+; Sound routines consume R6 and R14.
+play_step_sound:
+    PUSH R14
+    @address R6, BOP_WAIT
+    MOVI R14, (BOP_SPACING)
+    STB R6
+    POP R14
+sound:
+    @address R6, BEEP_PERIOD
+    ST R6
+    ADDI R6, 2
+    MOVI R14, 1
+    STB R6
+    RET
+silence:
+    @address R6, BEEP_GATE
+    MOVI R14, 0
+    STB R6
+    RET
+
+loss_text:
+    .string "GAME OVER"
+win_text:
+    .string "YOU WIN!"
+score_text:
+    .string "SCORE: "
+options_text:
+    .string "R: RETRY   ESC: QUIT"

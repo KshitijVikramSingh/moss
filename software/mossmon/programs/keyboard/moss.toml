@@ -1,0 +1,4 @@
+[build]
+root = "keyboard.masm"
+output = "build"
+emit = ["mdsk", "sym"]

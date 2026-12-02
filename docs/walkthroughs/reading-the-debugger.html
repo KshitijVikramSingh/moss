@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow a reset in the debugger — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head>
+<body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Follow a reset in the debugger</h1>
+<p>Disconnect the drive and reset 0xM0SS, and you’ll hear one short startup note. The screen stays blank. You can follow the instructions that play the note and see where the CPU waits afterward.</p>
+<h2 id="stop-at-the-first-instruction">Stop at the first instruction</h2>
+<p>Reset starts a new session on the guest computer. Finish anything you want to keep, then choose <strong>Devices → UART 0 → None</strong>. Open the debugger with <kbd>⌘D</kbd> and choose <strong>Machine → Reset and Pause</strong> (<kbd>⌘⇧R</kbd>).</p>
+<p>The top row shows the program counter (<code>PC</code>), the instruction at that address, and its bytes. At reset, PC is <code>C000</code>, the start of the boot ROM. Choose <strong>Step Instruction</strong> (<kbd>⌘.</kbd>) once. PC advances to <code>C003</code>, and register <code>R2</code> reads <code>8400</code>. The first instruction loaded the high byte of the display flags address.</p>
+<p>For a byte-by-byte account of those first instructions, see <a href="../how-moss-works/cpu.html#read-the-first-three-bytes">How the CPU executes an instruction</a>.</p>
+<h2 id="catch-the-startup-note">Catch the startup note</h2>
+<p>Continue stepping. The ROM sets the display flags and loads the beeper’s half-period into <code>R14</code>. Step through <code>JAL chirp</code> to enter the sound routine. When the top row shows <code>ST R11</code>, step once. Click the value of <code>R11</code> in the register table to inspect <code>D010</code>. The bytes <code>3C 17</code> set the half-period to 15,383 machine ticks, about 131 Hz. A few instructions later, a byte write to <code>D012</code> opens the sound gate. During normal execution the ROM closes it about 40 milliseconds later.</p>
+<h2 id="see-what-the-rom-is-waiting-for">See what the ROM is waiting for</h2>
+<p>Resume with <kbd>⌘Return</kbd>. The ROM sends three bytes on UART 0, <code>52 00 00</code>, to request sector zero. Choose <strong>Capture Snapshot</strong> (<kbd>⌘.</kbd>) while 0xM0SS runs. The debugger title records the capture time. Take another snapshot and you may catch a different instruction in the same short loop.</p>
+<p>In the firmware source, that loop is called <code>receive</code>. It reads UART status at <code>D001</code>, tests bit zero, and branches back while the receive queue is empty. With the drive disconnected, the request gets no reply. The CPU can run this loop indefinitely without writing another character or sounding the beeper.</p>
+<h2 id="try-a-drive-with-an-empty-slot">Try a drive with an empty slot</h2>
+<p>Choose <strong>Devices → UART 0 → Serial Disk Drive</strong>, eject any inserted disk, and reset with <kbd>⌘R</kbd> to send a fresh request. This time the drive replies that its slot is empty. The firmware sounds one low note, prints <samp>INSERT DISK</samp>, and periodically asks again. Insert <code>Disks/mossmon/mossmon.mdsk</code> while it waits. The next successful read starts the monitor, ready to <a href="using-mossmon.html">load a program</a>.</p>
+<p>Look up shortcuts in <a href="../using/controls.html">Machine and debugger controls</a>, or see the encoding of <a href="../reference/isa.html#op-stb">STB</a>.</p>
+</main>
+</body></html>

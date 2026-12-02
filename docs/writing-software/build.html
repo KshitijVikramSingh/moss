@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From project to disk — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>From project to disk</h1>
+<p>Open Postcard in 0xM0SS Studio and choose <strong>Build → Project Settings</strong> to see its <code>moss.toml</code>. This file answers three questions about a build.</p>
+<pre>[build]
+root = "postcard.masm"
+output = "build"
+emit = ["mdsk", "sym"]</pre>
+<p><code>root</code> names the assembly file where the build starts. <code>output</code> names the folder to write, relative to the project. <code>emit</code> selects which files to produce. The builder takes the output filenames from the root source, so this project writes <code>build/postcard.mdsk</code> and <code>build/postcard.moss.sym</code>. If omitted, the output folder defaults to <code>build</code> and the output selection defaults to <code>["moss"]</code>.</p>
+<h2 id="follow-the-source">Follow the source</h2>
+<p>Postcard fits in one file. MOSSMON shows how a larger project builds: its root contains <code>.include "keymap.masm"</code>. The assembler reads the included lines at that point, resolving each include path relative to the file containing it. The resulting program shares one set of labels. Source files elsewhere in the project join the build when an include reaches them.</p>
+<p>The assembler expands macros, lays out instructions and data at their requested origins, resolves labels and expressions, then encodes the bytes. The project root chooses which source to read. Inside that source, <code>.boot start</code> names the label where firmware should begin execution. A MOSSMON application uses <code>.entry</code> to declare a callable entry. Firmware itself can be assembled with fixed origins and no entry declaration because the machine sets the reset PC.</p>
+<h2 id="choose-the-output">Choose the output</h2>
+<table><thead><tr><th>Selection</th><th>What you get</th></tr></thead><tbody>
+<tr><td><code>moss</code></td><td>A <code>.moss</code> load image. The MOSSBF v1 header gives the image kind, entry address and record-stream length. Each record carries a destination address, byte count and payload, so code and data can occupy separate regions. The firmware project emits this form for the machine’s ROM.</td></tr>
+<tr><td><code>mdsk</code></td><td>A <code>.mdsk</code> disk image for the serial drive. It starts with those same MOSSBF bytes and pads the tail with zeros to a whole number of 256-byte sectors. The entry declaration determines whether the contents can boot. Postcard boots; Keyboard loads from MOSSMON.</td></tr>
+<tr><td><code>sym</code></td><td>A <code>.moss.sym</code> text file with one hexadecimal address and label per line. In the supplied card, <code>224b start</code> tells you where to find the first instruction. Rebuild after editing to get the current addresses.</td></tr>
+</tbody></table>
+<p>To see all three files together, add <code>"moss"</code> to Postcard’s <code>emit</code> list, save, and choose <strong>Build → Build Project</strong> (<kbd>⌘B</kbd>). For the supplied source, the load image is 812 bytes. The disk occupies four sectors (1,024 bytes), with 212 zero bytes after the image. The symbol map is a separate file you can read alongside either artifact.</p>
+<h2 id="run-the-same-build-from-a-checkout">Run the same build from a checkout</h2>
+<p>With Bun installed, start in the 0xM0SS repository root. The first command builds the project using its manifest. The second builds the named source directly and requests all three outputs.</p>
+<pre>(cd software/postcard &amp;&amp; ../../moss build)
+./moss build software/postcard/postcard.masm --out-dir target/postcard --emit moss,mdsk,sym</pre>
+<p>Studio and the no-argument project command use the same project builder. The explicit-source command takes its settings from the command line and defaults to a <code>.moss</code> image under <code>target/software</code> in the working directory. Both commands print the paths they wrote.</p>
+<p>To run your edit, insert the disk from the output folder you just built and reset 0xM0SS. The supplied disk under <code>Disks/postcard/</code> is a separate copy. See <a href="../walkthroughs/build-your-first-postcard.html">Build your first Postcard</a> for the Studio steps or <a href="assembly.html">Reading 0xM0SS assembly</a> to trace the bytes back to their source.</p>
+<p><a href="../reference/disk-images.html">Read the bytes on the disk</a> to see how the loader finds the entry address.</p>
+<p>See <a href="../using/projects.html#output">which project owns a build output</a> and <a href="../using/checkout.html">how to launch from a checkout</a>.</p>
+</main>
+</body></html>

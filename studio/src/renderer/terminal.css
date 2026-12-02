@@ -1,0 +1,17 @@
+.terminal header, #transmit { flex: none; display: flex; align-items: center; gap: 9px; padding: 9px 12px; background: var(--panel); }
+.terminal header { border-bottom: 1px solid var(--edge); justify-content: space-between; }
+.terminal h1 { font: 500 13px/17px var(--font-ui); margin: 0; }
+#count, #state, #empty-history { color: var(--muted); }
+#history { flex: 1; overflow: auto; padding: 8px 12px; }
+#empty-history { margin: 2px 0; }
+.byte-row { display: flex; align-items: baseline; gap: 2ch; white-space: pre; }
+.byte-row, .byte-row code, .byte-row samp, #byte { font: 12px/18px var(--font-mono); }
+.byte-row code { width: 23ch; }
+.byte-row samp { color: var(--muted); }
+#transmit { border-top: 1px solid var(--edge); }
+#byte, #transmit button { height: 26px; border: 1px solid var(--edge); border-radius: 4px; }
+#byte { width: 7ch; padding: 0 5px; color: var(--text); background: #141413; text-transform: uppercase; }
+#transmit button { font: inherit; padding: 0 10px; background: #302e2a; color: var(--text); cursor: pointer; }
+#transmit button:disabled { opacity: .5; cursor: default; }
+#state { margin-left: auto; }
+.terminal :focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }

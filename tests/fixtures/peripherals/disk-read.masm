@@ -1,0 +1,76 @@
+; Read sectors 7, 2, 7, 0, 64. Record each status at 0x2100 and pack
+; all successful payloads starting at 0x3000. No timeout on a silent link.
+.const SECTORS 0x0200
+.macro set_u16 reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 0xFF)
+.endmacro
+
+.org 0
+    @set_u16 R2, 0xD000
+    @set_u16 R3, 0xD001
+    @set_u16 R4, SECTORS
+    @set_u16 R5, 0x2100
+    @set_u16 R6, 0x3000
+    @set_u16 R11, 0xD008
+    @set_u16 R12, 0xD009
+    MOVI R8, 5
+read_sector:
+    MOVI R9, 0x52
+    JAL transmit
+    MOVI R9, 0
+    JAL transmit
+    LDB R4
+    MOV R9, R14
+    JAL transmit
+    ; Report the requested sector as one binary byte on the second port.
+report:
+    LDB R12
+    ANDI R14, 2
+    CMPI R14, 0
+    BEQ report
+    MOV R14, R9
+    STB R11
+    JAL receive
+    STB R5
+    CMPI R14, 0
+    BNE next_sector
+    @set_u16 R10, 256
+copy:
+    JAL receive
+    STB R6
+    ADDI R6, 1
+    SUBI R10, 1
+    CMPI R10, 0
+    BNE copy
+next_sector:
+    ADDI R4, 1
+    ADDI R5, 1
+    SUBI R8, 1
+    CMPI R8, 0
+    BNE read_sector
+done:
+    JMP done
+
+transmit:
+    LDB R3
+    ANDI R14, 2
+    CMPI R14, 0
+    BEQ transmit
+    MOV R14, R9
+    STB R2
+    RET
+receive:
+    LDB R3
+    ANDI R14, 1
+    CMPI R14, 0
+    BEQ receive
+    LDB R2
+    RET
+
+.org SECTORS
+    .byte 7
+    .byte 2
+    .byte 7
+    .byte 0
+    .byte 64

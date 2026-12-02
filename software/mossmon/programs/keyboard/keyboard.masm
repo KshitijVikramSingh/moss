@@ -1,0 +1,104 @@
+.entry start
+.const GETCHAR 0x0F00
+.const PUTCHAR 0x0F03
+.const SCREEN  0x8000
+.const CURSOR  0x8401       ; column byte followed by row byte
+
+.macro address reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 0xFF)
+.endmacro
+
+.org 0x3400
+start:
+    @address R3, SCREEN
+    @address R4, 0x8400
+    MOVI R14, 32
+clear_cell:
+    STB R3
+    ADDI R3, 1
+    CMP R3, R4
+    BNE clear_cell
+
+    @address R3, CURSOR
+    MOVI R14, 0
+    ST R3
+    @address R8, controls
+print_controls:
+    LDB R8
+    MOV R2, R14
+    CMPI R2, 0
+    BEQ wait_key
+    JAL PUTCHAR
+    ADDI R8, 1
+    JMP print_controls
+
+wait_key:
+    JAL GETCHAR
+    CMPI R2, 0x1B
+    BNE handle_key
+    MOVI R2, 10
+    JAL PUTCHAR
+    RET
+handle_key:
+    @address R3, CURSOR
+    CMPI R2, 0x82
+    BEQ left
+    CMPI R2, 0x83
+    BEQ right
+    ADDI R3, 1
+    CMPI R2, 0x80
+    BEQ up
+    CMPI R2, 0x81
+    BEQ down
+    CMPI R2, 8
+    BEQ erase
+    CMPI R2, 13
+    BEQ write_char
+    CMPI R2, 32
+    BLT wait_key
+    CMPI R2, 126
+    BGT wait_key
+write_char:
+    JAL PUTCHAR
+    JMP wait_key
+
+left:
+up:
+    LDB R3
+    CMPI R14, 0
+    BEQ wait_key
+    SUBI R14, 1
+    JMP store_coordinate
+right:
+down:
+    LDB R3
+    CMPI R14, 29
+    BEQ wait_key
+    ADDI R14, 1
+store_coordinate:
+    STB R3
+    JMP wait_key
+
+erase:
+    @address R8, CURSOR
+    LD R8
+    CMPI R14, 0
+    BNE erase_previous
+    JMP wait_key
+erase_previous:
+    JAL PUTCHAR             ; back up one cell, including across a row boundary
+    LD R8
+    MOV R3, R14
+    SHRI R3, 8
+    ANDI R14, 0xFF
+    SHLI R14, 5             ; screen map has a 32-byte row stride
+    ADD R3, R14
+    @address R4, SCREEN
+    ADD R3, R4
+    MOVI R14, 32
+    STB R3
+    JMP wait_key
+
+controls:
+    .string "0xM0SS Keyboard. Esc Quits.\n"

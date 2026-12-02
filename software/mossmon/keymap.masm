@@ -1,0 +1,98 @@
+; POLLCHAR preserves all registers except R2 and R14. Examine one transition
+; per call so a stream of releases cannot delay a caller's game clock.
+.const SHIFT_STATE 0x1020
+poll_char:
+    @set_u16 R2, KEY_STATUS
+    LDB R2
+    ANDI R14, 1
+    CMPI R14, 0
+    BNE have_event
+    MOVI R2, 0
+    RET
+have_event:
+    @set_u16 R2, KEY_DATA
+    LDB R2
+    MOV R2, R14
+    PUSH R3
+    @set_u16 R3, SHIFT_STATE
+    LDB R3
+    CMPI R2, 0xFF
+    BNE check_left_down
+    ANDI R14, 4             ; retain Caps Lock on all-keys-up
+    JMP store_shift
+check_left_down:
+    CMPI R2, 0x70
+    BNE check_right_down
+    ORI R14, 1
+    JMP store_shift
+check_right_down:
+    CMPI R2, 0x71
+    BNE check_left_up
+    ORI R14, 2
+    JMP store_shift
+check_left_up:
+    CMPI R2, 0xF0
+    BNE check_right_up
+    ANDI R14, 0xFE
+    JMP store_shift
+check_right_up:
+    CMPI R2, 0xF1
+    BNE check_caps
+    ANDI R14, 0xFD
+    JMP store_shift
+check_caps:
+    CMPI R2, 57
+    BNE check_character
+    XORI R14, 4
+store_shift:
+    STB R3
+    JMP no_char
+check_character:
+    CMPI R2, 82
+    BGT no_char
+    MOV R3, R14
+    ANDI R3, 3
+    CMPI R2, 4
+    BLT choose_table
+    CMPI R2, 29
+    BGT choose_table
+    ANDI R14, 4
+    CMPI R14, 0
+    BEQ choose_table
+    CMPI R3, 0
+    BEQ shifted
+    JMP plain
+choose_table:
+    CMPI R3, 0
+    BNE shifted
+plain:
+    @set_u16 R3, plain_keys
+    JMP lookup_key
+shifted:
+    @set_u16 R3, shifted_keys
+lookup_key:
+    ADD R3, R2
+    LDB R3
+    MOV R2, R14
+    POP R3
+    RET
+no_char:
+    POP R3
+    MOVI R2, 0
+    RET
+
+plain_keys:
+    .ascii "\x00\x00\x00\x00abcdefghijkl"
+    .ascii "mnopqrstuvwxyz12"
+    .ascii "34567890\x0D\x1B\x08\x09\x20-=["
+    .ascii "]\x5C\x00\x3B'`,./\x00\x91\x92\x93\x94\x95\x96"
+    .ascii "\x97\x98\x99\x9A\x9B\x9C\x00\x00\x00\x84\x85\x87\x7F\x86\x88\x83"
+    .ascii "\x82\x81\x80"
+
+shifted_keys:
+    .ascii "\x00\x00\x00\x00ABCDEFGHIJKL"
+    .ascii "MNOPQRSTUVWXYZ!@"
+    .ascii "#$%^&*()\x0D\x1B\x08\x09\x20_+{"
+    .ascii "}|\x00:\x22~<>?\x00\x91\x92\x93\x94\x95\x96"
+    .ascii "\x97\x98\x99\x9A\x9B\x9C\x00\x00\x00\x84\x85\x87\x7F\x86\x88\x83"
+    .ascii "\x82\x81\x80"

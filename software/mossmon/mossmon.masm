@@ -1,0 +1,608 @@
+.boot start
+; MOSSMON — Monitor Shell
+
+.const VDU_MEMORY     0x8000
+.const VDU_CURSOR     0x8401
+.const KEY_STATUS     0xD004
+.const KEY_DATA       0xD003
+
+.const LINE_BUFFER    0x1000
+.const MAX_LINE       29
+
+.macro set_u16 reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 0xFF)
+.endmacro
+
+.org 0x0000
+start:
+    @set_u16 R2, SHIFT_STATE
+    MOVI R14, 0
+    STB R2
+    @set_u16 R2, 0x2000
+    JAL print_string
+
+main_loop:
+    MOVI R2, 0x3E           ; monitor prompt
+    JAL print_char
+    JAL read_line
+    JAL dispatch
+    JMP main_loop
+
+read_key:
+    JAL poll_char
+    CMPI R2, 0
+    BEQ read_key
+    RET
+
+.include "keymap.masm"
+
+; ========== read_line (buffer at LINE_BUFFER) ==========
+
+read_line:
+    @set_u16 R3, LINE_BUFFER
+    MOVI R4, 0              ; index
+
+read_loop:
+    JAL read_key
+    CMPI R2, 0x1B
+    BNE check_enter
+    @set_u16 R3, LINE_BUFFER
+    MOVI R4, 0              ; submit an empty line to discard the command
+    JMP line_done
+check_enter:
+    CMPI R2, 0x0D           ; Enter
+    BEQ line_done
+
+    CMPI R2, 0x08           ; Backspace
+    BNE not_backspace
+
+    CMPI R4, 0              ; If index == 0, skip
+    BEQ read_loop
+
+    SUBI R3, 1              ; Move buffer back
+    SUBI R4, 1              ; Decrement index
+
+    PUSH R3
+    PUSH R4
+    MOVI R2, 8
+    JAL print_char
+    MOVI R2, 32
+    JAL print_char
+    MOVI R2, 8
+    JAL print_char
+    POP R4
+    POP R3
+    JMP read_loop
+
+not_backspace:
+    CMPI R2, 32
+    BLT read_loop
+    CMPI R2, 126
+    BGT read_loop
+    CMPI R4, (MAX_LINE)
+    BEQ read_loop
+    MOV R14, R2
+    STB R3
+    ADDI R3, 1
+    ADDI R4, 1
+    PUSH R3
+    PUSH R4
+    JAL print_char
+    POP R4
+    POP R3
+    JMP read_loop
+
+line_done:
+    MOVI R14, 0
+    STB R3
+    MOV R8, R4              ; dispatch receives the line length
+    @set_u16 R3, VDU_CURSOR
+    LD R3
+    SHRI R14, 8             ; column zero means the prompt line already wrapped
+    CMPI R14, 0
+    BNE finish_prompt_line
+    RET
+finish_prompt_line:
+    MOVI R2, 10
+    JMP print_char
+
+dispatch:
+    CMPI R8, 0
+    BEQ empty_line
+    @set_u16 R2, LINE_BUFFER
+    LDB R2
+    MOV R9, R14             ; command
+    CMPI R9, 0x61
+    BLT command_ready
+    ANDI R9, 0xDF
+command_ready:
+    CMPI R9, 0x43
+    BNE check_load
+    CMPI R8, 1
+    BEQ clear_command
+    JMP invalid
+clear_command:
+    JMP clear_screen
+check_load:
+    CMPI R9, 0x4C
+    BNE check_help
+    CMPI R8, 1
+    BEQ load_command
+    JMP invalid
+load_command:
+    JMP disk_load
+check_help:
+    CMPI R9, 0x3F
+    BNE address_command
+    CMPI R8, 1
+    BNE invalid
+    @set_u16 R2, 0x2014
+    JMP print_string
+empty_line:
+    RET
+
+address_command:
+    CMPI R9, 0x4D
+    BEQ modify_length
+    CMPI R8, 6
+    BNE invalid
+    JMP read_address
+modify_length:
+    CMPI R8, 9
+    BNE invalid
+read_address:
+    ADDI R2, 1
+    LDB R2
+    CMPI R14, 32
+    BNE invalid
+    ADDI R2, 1
+    MOVI R0, 0              ; sticky parse error
+    JAL parse_hex8
+    MOV R10, R13
+    SHLI R10, 8
+    JAL parse_hex8
+    OR R10, R13             ; address survives parsing and printing
+    CMPI R0, 0
+    BNE invalid
+    CMPI R9, 0x44
+    BEQ handle_dump
+    CMPI R9, 0x4A
+    BEQ handle_jump
+    CMPI R9, 0x4D
+    BNE invalid
+    LDB R2
+    CMPI R14, 32
+    BNE invalid
+    ADDI R2, 1
+    JAL parse_hex8
+    CMPI R0, 0
+    BNE invalid
+    MOV R14, R13
+    STB R10
+    RET
+invalid:
+    MOVI R2, 0x3F
+    JAL print_char
+    MOVI R2, 10
+    JMP print_char
+
+handle_jump:
+    ; RET pops a full address. The target may itself RET to the monitor.
+    JAL enter_guest
+    @set_u16 R2, SHIFT_STATE
+    LDB R2
+    ANDI R14, 4
+    STB R2
+    RET
+enter_guest:
+    PUSH R10
+    RET
+
+handle_dump:
+    MOV R2, R10
+    JAL print_hex16
+    MOVI R2, 0x3A
+    JAL print_char
+    MOVI R11, 16
+dump_line:
+    MOVI R2, 32
+    JAL print_char
+    LDB R10
+    MOV R2, R14
+    JAL print_hex8
+    ADDI R10, 1
+    SUBI R11, 1
+    CMPI R11, 0
+    BNE dump_line
+    MOVI R2, 10
+    JMP print_char
+
+; Read two digits, advance R2 twice, return the byte in R13.
+parse_hex8:
+    JAL hex_nibble
+    MOV R13, R14
+    SHLI R13, 4
+    JAL hex_nibble
+    OR R13, R14
+    RET
+
+hex_nibble:
+    LDB R2
+    CMPI R14, 0x61
+    BLT hex_case_ready
+    ANDI R14, 0xDF
+hex_case_ready:
+    ADDI R2, 1
+    CMPI R14, 0x30
+    BLT bad_digit
+    CMPI R14, 0x39
+    BLE decimal_digit
+    CMPI R14, 0x41
+    BLT bad_digit
+    CMPI R14, 0x46
+    BGT bad_digit
+    SUBI R14, 55
+    RET
+decimal_digit:
+    SUBI R14, 48
+    RET
+bad_digit:
+    MOVI R0, 1
+    RET
+
+; ========== Utility: print_char ============
+
+; print_char(char in R2)
+print_char:
+    MOV R5, R2                  ; R5 ← char
+
+    CMPI R5, 0x08               ; Backspace key
+    BEQ print_backspace
+
+    CMPI R5, 13                 ; Enter Key
+    BEQ print_new_line
+
+    ; Handle newline
+    CMPI R5, 10                 ; '\n'
+    BNE print_normal
+
+print_new_line:
+    ; R5 is newline → move to next line
+    @set_u16 R3, VDU_CURSOR
+    LD R3
+    MOV R4, R14
+
+    MOV R6, R4                  ; R6 ← cursor
+    SHRI R6, 8                  ; x = cursor >> 8
+    ANDI R4, 0xFF               ; y = cursor & 0xFF
+    ADDI R4, 1                  ; y += 1
+    MOVI R6, 0                  ; x = 0
+
+    MOV R2, R6
+    MOV R3, R4
+    JAL move_cursor
+    RET
+
+print_backspace:
+    ; Move cursor back by 1
+    @set_u16 R3, VDU_CURSOR
+    LD R3
+    MOV R4, R14
+
+    MOV R6, R4                ; cursor
+    SHRI R6, 8                ; x = cursor >> 8
+    ANDI R4, 0xFF             ; y = cursor & 0xFF
+
+    CMPI R6, 0
+    BNE back_one_column
+    MOVI R6, 30               ; previous character wrapped onto a new row
+    CMPI R4, 0
+    BNE back_one_row
+    RET                       ; already at the top-left
+back_one_row:
+    SUBI R4, 1
+back_one_column:
+    SUBI R6, 1
+
+    MOV R2, R6
+    MOV R3, R4
+    JAL move_cursor
+    RET
+
+print_normal:
+    ; Fetch current cursor
+    @set_u16 R3, VDU_CURSOR
+    LD R3
+    MOV R4, R14
+
+    MOV R6, R4
+    SHRI R6, 8                  ; x = cursor >> 8
+    ANDI R4, 0xFF               ; y = cursor & 0xFF
+
+    ; offset = (y << 5) | x
+    MOV R2, R4
+    SHLI R2, 5
+    OR R2, R6
+
+    @set_u16 R3, VDU_MEMORY
+    ADD R3, R2
+    MOV R14, R5
+putchar_store:
+    STB R3
+
+    ADDI R6, 1                  ; x++
+    MOV R2, R6
+    MOV R3, R4
+    JAL move_cursor
+    RET
+
+move_cursor:
+    MOV R4, R2
+    MOV R5, R3
+    CMPI R4, 30
+    BLT skip_wrap
+    MOVI R4, 0
+    ADDI R5, 1
+skip_wrap:
+    CMPI R5, 30
+    BLT cursor_in_bounds
+    ; Scroll the 30 visible columns. Each screen-map row has a 32-byte stride.
+    @set_u16 R2, VDU_MEMORY
+    @set_u16 R3, (VDU_MEMORY + 32)
+    MOVI R5, 29
+scroll_row:
+    MOVI R6, 30
+scroll_cell:
+    LDB R3
+    STB R2
+    ADDI R3, 1
+    ADDI R2, 1
+    SUBI R6, 1
+    CMPI R6, 0
+    BNE scroll_cell
+    ADDI R3, 2
+    ADDI R2, 2
+    SUBI R5, 1
+    CMPI R5, 0
+    BNE scroll_row
+    JAL clear_row
+    MOVI R5, 29
+cursor_in_bounds:
+    SHLI R4, 8
+    OR R4, R5
+    MOV R14, R4
+    @set_u16 R6, VDU_CURSOR
+    ST R6
+    RET
+
+clear_screen:
+    @set_u16 R2, VDU_MEMORY
+    MOVI R5, 30
+clear_next_row:
+    JAL clear_row
+    ADDI R2, 2                  ; skip hidden columns
+    SUBI R5, 1
+    CMPI R5, 0
+    BNE clear_next_row
+    MOVI R14, 0
+    @set_u16 R6, VDU_CURSOR
+    ST R6
+    RET
+
+clear_row:
+    MOVI R6, 30
+    MOVI R14, 32
+clear_cell:
+    STB R2
+    ADDI R2, 1
+    SUBI R6, 1
+    CMPI R6, 0
+    BNE clear_cell
+    RET
+
+print_string:
+print_loop:
+    LDB R2
+    MOV R0, R14
+    CMPI R0, 0
+    BEQ done
+    PUSH R2
+    MOV R2, R0
+    JAL print_char
+    POP R2
+    ADDI R2, 1
+    JMP print_loop
+done:
+    RET
+
+print_hex16:
+    PUSH R2
+    SHRI R2, 8
+    JAL print_hex8
+    POP R2
+print_hex8:
+    PUSH R2
+    SHRI R2, 4
+    ANDI R2, 15
+    JAL print_hex_digit
+    POP R2
+    ANDI R2, 15
+print_hex_digit:
+    CMPI R2, 10
+    BLT digit
+    ADDI R2, 55
+    JMP print_char
+digit:
+    ADDI R2, 48
+    JMP print_char
+
+; Read MOSSBF at disk offset zero. Report a covered entry after draining the reply.
+disk_load:
+    MOV R1, R7              ; restore dispatch frame on a drive error
+    MOVI R5, 0              ; first sector
+    MOVI R6, 0              ; bytes left in active reply
+    @set_u16 R3, 0xD001
+    @set_u16 R4, 0xD000
+    @set_u16 R11, 0x2100    ; expected signature and version in resident RAM
+    MOVI R12, 7
+load_header:
+    JAL read_disk_byte
+    LDB R11
+    CMP R13, R14
+    BNE bad_header
+    ADDI R11, 1
+    SUBI R12, 1
+    CMPI R12, 0
+    BNE load_header
+    JAL read_disk_byte
+    MOV R12, R13            ; 0 load only, 1 callable, 2 bootable
+    CMPI R12, 2
+    BGT bad_header
+    JAL read_disk_word
+    @set_u16 R11, 0x1100
+    MOV R14, R13
+    ST R11
+    JAL read_disk_word
+    MOV R8, R13
+    JMP load_record
+bad_header:
+    JMP load_reject
+load_record:
+    CMPI R8, 0
+    BEQ load_done
+    CMPI R8, 4
+    BLT load_reject
+    JAL read_disk_word
+    MOV R9, R13
+    JAL read_disk_word
+    MOV R10, R13
+    SUBI R8, 4
+    CMP R10, R8
+    BGT load_reject
+    CMPI R10, 0
+    BEQ load_record         ; zero-byte record touches no memory
+    @set_u16 R11, 0x2200
+    CMP R9, R11
+    BLT load_reject
+    @set_u16 R11, 0x7000
+    CMP R9, R11
+    BGE load_reject
+    SUB R11, R9             ; capacity before stack, without address wrap
+    CMP R10, R11
+    BGT load_reject
+    CMPI R12, 0
+    BEQ copy_record
+    @set_u16 R11, 0x1100
+    LD R11
+    CMP R14, R9
+    BLT copy_record
+    SUB R14, R9
+    CMP R14, R10
+    BGE copy_record
+    MOVI R12, 3             ; entry is covered
+copy_record:
+    SUB R8, R10
+load_bytes:
+    JAL read_disk_byte
+    MOV R14, R13
+    STB R9
+    ADDI R9, 1
+    SUBI R10, 1
+    CMPI R10, 0
+    BNE load_bytes
+    JMP load_record
+load_done:
+    CMPI R12, 0
+    BEQ load_ok
+    CMPI R12, 3
+    BNE load_reject
+load_ok:
+    MOVI R2, 0
+    JMP finish_frame
+load_reject:
+    MOVI R2, 1
+    JMP finish_frame
+
+read_disk_word:
+    JAL read_disk_byte
+    MOV R0, R13
+    SHLI R0, 8
+    JAL read_disk_byte
+    OR R13, R0
+    RET
+finish_frame:
+    CMPI R6, 0
+    BEQ finished
+    JAL uart_byte
+    SUBI R6, 1
+    JMP finish_frame
+finished:
+    CMPI R2, 0
+    BEQ return_ok
+    JMP invalid
+return_ok:
+    CMPI R12, 0
+    BEQ load_return
+    @set_u16 R2, 0x2110
+    JAL print_string
+    @set_u16 R2, 0x1100
+    LD R2
+    MOV R2, R14
+    JAL print_hex16
+    MOVI R2, 10
+    JAL print_char
+load_return:
+    RET
+read_disk_byte:
+    CMPI R6, 0
+    BNE disk_byte
+    MOVI R2, 0x52
+    JAL disk_tx
+    MOV R2, R5
+    SHRI R2, 8
+    JAL disk_tx
+    MOV R2, R5
+    JAL disk_tx
+    JAL uart_byte
+    CMPI R13, 0
+    BEQ disk_ready
+    MOV R7, R1
+    JMP invalid
+disk_ready:
+    ADDI R5, 1
+    @set_u16 R6, 256
+disk_byte:
+    SUBI R6, 1
+uart_byte:
+    LDB R3
+    ANDI R14, 1
+    CMPI R14, 0
+    BEQ uart_byte
+    LDB R4
+    MOV R13, R14
+    RET
+
+disk_tx:
+    LDB R3
+    ANDI R14, 2
+    CMPI R14, 0
+    BEQ disk_tx
+    MOV R14, R2
+    STB R4
+    RET
+
+.include "messages.masm"
+
+; Resident console entry points. Each absolute jump occupies three bytes.
+.org 0x0F00
+    JMP read_key
+    JMP print_char
+    JMP poll_char
+
+.org 0x2100
+.ascii "MOSSBF"
+.byte 1
+
+.org 0x2110
+.string "ENTRY "

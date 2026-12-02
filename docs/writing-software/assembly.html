@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading 0xM0SS assembly — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Reading 0xM0SS assembly</h1>
+<p>Open the supplied Postcard project in 0xM0SS Studio and select <code>postcard.masm</code>. Pick the <samp>W</samp> in <samp>Wish you were here.</samp> on the finished card. Where did that letter live before it reached the screen? Two addresses and one pair of instructions tell its story.</p><p>Studio highlights <code>.masm</code> files as you open them. If you read or write assembly in VS Code, VSCodium, or Zed, the source checkout includes <a href="../using/checkout.html#editors">syntax highlighting for those editors</a>.</p>
+<h2 id="give-the-bytes-a-home">Give the bytes a home</h2>
+<pre>.boot start
+.org 0x2200
+greeting:
+    .string "Wish you were here."
+signature:
+    .string "Greetings from 0xMOSS!"</pre>
+<p>A leading dot introduces an assembler directive. <code>.org</code> sets the address for the bytes that follow. A label gives the current address a name. Here <code>greeting</code> names <code>2200</code>, and <code>.string</code> emits 19 character bytes followed by a zero byte. The first byte is <code>57</code> (hex for <samp>W</samp>). The next label, <code>signature</code>, therefore lands at <code>2214</code>. A semicolon in source begins a comment outside a quoted string.</p>
+<p>Farther down, <code>.ascii "\x03   \x04   "</code> emits exactly eight bytes for a ribbon. Each hexadecimal escape names one glyph code, and each space occupies one cell. The ribbon loop knows its pattern is eight bytes wide. The greeting loop instead looks for the zero supplied by <code>.string</code>.</p>
+<p><code>.boot start</code> records the address of <code>start</code> as the boot entry. Open <code>build/postcard.moss.sym</code> after a build to find the addresses for your copy. In the supplied card, the first instruction is at <code>224B</code>. Making the greeting longer moves the labels that follow it. Rebuilding resolves their new addresses, including the boot entry.</p>
+<h2 id="read-a-macro-as-the-instructions-it-emits">Read a macro as the instructions it emits</h2>
+<pre>.const FLAGS 0x8400
+.macro address reg, value
+    LDHI reg, (value &gt;&gt; 8)
+    LDLO reg, (value &amp; 255)
+.endmacro</pre>
+<p><code>.const</code> gives a value a name. Inside the macro, the parenthesized expressions compute the high and low bytes when the assembler expands a use of <code>@address</code>. This is what the first lines under <code>start:</code> become in the debugger.</p>
+<pre>224B  39 02 84   LDHI R2, 0x84
+224E  3A 02 00   LDLO R2, 0x00
+2251  30 0E 01   MOVI R14, 1
+2254  43 02      STB R2</pre>
+<p>The first two instructions together implement <code>@address R2, FLAGS</code>. At the store, R2 holds the destination and R14 holds the data. The write sets the VDU flags to 1 so the card displays text with the cursor hidden.</p>
+<h2 id="follow-the-w-to-the-screen">Follow the W to the screen</h2>
+<pre>    @address R2, (SCREEN + 15 * 32)
+    @address R3, greeting
+    JAL centered_line</pre>
+<p>The first expression evaluates to <code>81E0</code>, the beginning of row 15 in the screen map. R3 receives <code>2200</code>, the address of the first letter. <code>JAL</code> calls a routine. Unlike a macro, the routine has one address in the running program, and <code>RET</code> returns to the instruction after the call.</p>
+<p>In <code>centered_line</code>, the loop at <code>measure</code> counts up to 30 characters, stopping early on zero. The code at <code>position</code> subtracts that count from 30 and shifts the result right one bit to divide by two. For 19 letters and spaces, the left margin is five cells. Adding five leaves R2 pointing at <code>81E5</code>.</p>
+<pre>write_line:
+    CMPI R5, 0
+    BEQ done
+    LDB R3
+    STB R2
+    INC R3
+    INC R2
+    DEC R5
+    JMP write_line
+done:
+    RET</pre>
+<p>On the first pass, <code>LDB R3</code> reads <code>57</code> from <code>2200</code> into R14. <code>STB R2</code> writes that same byte to <code>81E5</code>. The VDU now has the glyph code for <samp>W</samp> at column five. Each pass advances both pointers and reduces the remaining count. <code>CMPI</code> compares that count with zero. When they are equal, <code>BEQ done</code> takes the branch and the routine returns.</p>
+<h2 id="predict-an-edit">Predict an edit</h2>
+<p>Shorten the greeting to <code>"Hi"</code>. Before building, predict the address of <code>signature</code> and the starting column of the greeting. Two letters and a terminator put the next label at <code>2203</code>. A two-cell message leaves 14 spaces on either side, putting the <samp>H</samp> at <code>81EE</code>. Check the label in the symbol map and the centering on your booted card.</p>
+<p>For the Studio build and boot steps, follow <a href="../walkthroughs/build-your-first-postcard.html">Build your first Postcard</a>. Keep the <a href="../reference/isa.html">instruction sheet</a> beside the source for opcodes and operands, and the <a href="../reference/memory-map.html">memory map</a> for device addresses.</p>
+<p><a href="build.html">From project to disk</a> explains the manifest, assembler, and build outputs.</p>
+<p>Look up data directives and <a href="../reference/assembler.html#expressions">expression precedence</a> in the assembly desk reference.</p>
+</main>
+</body></html>

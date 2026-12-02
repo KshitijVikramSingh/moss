@@ -1,0 +1,4 @@
+[build]
+root = "mossmon.masm"
+output = "build"
+emit = ["mdsk", "sym"]

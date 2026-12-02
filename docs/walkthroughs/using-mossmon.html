@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run Snake from MOSSMON — 0xM0SS Manual</title>
+<link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head>
+<body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Run Snake from MOSSMON</h1>
+<p>Open <strong>0xM0SS.app</strong>. The boot ROM reads the MOSSMON disk that’s already in the drive. When the monitor is ready for a command, the screen shows</p>
+<pre>0xM0SS READY
+&gt;</pre>
+<h2 id="swap-disks">Swap disks</h2>
+<p>Press <kbd>⌘O</kbd> to open <strong>Insert Disk…</strong>. From the installed <code>Disks</code> folder, choose <code>mossmon/programs/snake.mdsk</code>. MOSSMON is already running in RAM, so you can use its prompt after replacing its disk. Leave the machine running.</p>
+<h2 id="load-then-jump">Load, then jump</h2>
+<p>Click the 0xM0SS screen, type <code>L</code>, and press Return. MOSSMON reads Snake into RAM and prints the entry address recorded on the disk. The second prompt means you still have control.</p>
+<pre>&gt;L
+ENTRY 3400
+&gt;</pre>
+<p>Type <code>J 3400</code> and press Return. This jumps to the address MOSSMON just printed. When trying another disk, use the entry address it reports. The monitor supplies the <code>&gt;</code> on each command line.</p>
+<h2 id="play-and-return">Play and return</h2>
+<p>You start with three cells and move once every nine rising edges of VBLANK. Each pickup scores one point. At scores 6, 12, and 18 the interval drops to eight, seven, and six edges. Pickups cycle through a heart, note, sun, and club. The six-cell gap in each wall lets you wrap to the opposite edge. Direct reversals are ignored. Hitting the wall or your body, or filling the board, ends the round.</p>
+<p>Steer the <code>@</code> with the arrow keys. Each pickup adds an <code>o</code> to your body.</p>
+<p>Press <kbd>R</kbd> after game over to retry, or <kbd>Esc</kbd> at any time to return to MOSSMON. At the prompt, <code>J 3400</code> starts Snake again. Its code is still in RAM.</p>
+<p>Press <kbd>Esc</kbd> at the prompt to discard the current command. Choose <strong>Window → Release Keyboard Focus</strong> (<kbd>⌘Esc</kbd>) to release the host keyboard. Click the screen to type into 0xM0SS again.</p>
+<p>Type <code>C</code> to clear the screen and put a fresh prompt in the top-left corner. You can still run the loaded program with <code>J 3400</code>.</p>
+<h2 id="if-you-reset-with-snake-inserted">If you reset with Snake inserted</h2>
+<p>The boot ROM displays <code>NOT BOOTABLE</code>. Snake uses MOSSMON services and expects the monitor to load it. Insert <code>Disks/mossmon/mossmon.mdsk</code> and choose <strong>Machine → Reset</strong> to start again.</p>
+<p>If you hear the startup note and the screen stays blank with the drive disconnected, <a href="reading-the-debugger.html">follow the reset in the debugger</a> to see where the firmware waits.</p>
+<h2 id="find-the-source">Find the source</h2>
+<p>In <strong>0xM0SS Studio</strong>, choose <strong>Project → Open Example…</strong> and select the <code>mossmon/programs/snake</code> folder inside <code>Examples</code>. Studio copies the project into your projects directory. Open <code>snake.masm</code> and look for <code>.entry start</code> to see where the program asks MOSSMON to enter.</p>
+<p>To make a disk of your own, <a href="build-your-first-postcard.html">build your first Postcard</a>.</p>
+<p>Snake paces movement by detecting the <a href="../how-moss-works/timing.html#vblank">start of vertical blank</a>. For the other prompt commands see the <a href="../reference/monitor.html">MOSSMON command card</a>.</p>
+</main>
+</body></html>

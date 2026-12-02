@@ -1,0 +1,235 @@
+; Boot a MOSSBF image from UART 0, streaming directly from sector replies.
+.const SCREEN 0x8000
+.const FLAGS  0x8400
+.const PROMPT 0xC700
+.macro set_u16 reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 0xFF)
+.endmacro
+
+.org 0xC000
+reset_entry:
+    @set_u16 R2, FLAGS
+    MOVI R14, 1
+    STB R2
+    @set_u16 R14, 15383     ; 131 Hz: firmware started
+    JAL chirp
+    @set_u16 R2, 0xD000
+    @set_u16 R3, 0xD001
+    MOVI R8, 0              ; prompt displayed?
+request:
+    MOVI R9, 0x52
+    JAL transmit
+    MOVI R9, 0
+    JAL transmit
+    JAL transmit
+    JAL receive
+    CMPI R14, 0
+    BEQ parse_header
+    CMPI R14, 1
+    BNE drive_error
+    CMPI R8, 1
+    BEQ retry_delay
+    MOVI R8, 1
+    @set_u16 R4, PROMPT
+show_message:
+    @set_u16 R14, 18292     ; 110 Hz once on entering either waiting state
+    JAL chirp
+    @set_u16 R5, SCREEN
+print_prompt:
+    LDB R4
+    CMPI R14, 0
+    BEQ retry_delay
+    STB R5
+    ADDI R4, 1
+    ADDI R5, 1
+    JMP print_prompt
+retry_delay:
+    @set_u16 R10, 0x4000
+delay:
+    SUBI R10, 1
+    CMPI R10, 0
+    BNE delay
+    JMP request
+drive_error:
+    @set_u16 R5, SCREEN
+    MOVI R14, 0x21
+    STB R5
+error_wait:
+    JMP error_wait
+
+parse_header:
+    MOVI R5, 1              ; next sector
+    @set_u16 R6, 256        ; unread reply bytes
+    @set_u16 R4, 0xC720
+    MOVI R10, 7
+signature:
+    JAL byte
+    MOV R11, R14
+    LDB R4
+    CMP R11, R14
+    BNE unsigned_disk
+    INC R4
+    DEC R10
+    CMPI R10, 0
+    BNE signature
+    JAL byte
+    CMPI R14, 2
+    BEQ boot_header
+unsigned_disk:
+    JAL drain
+    CMPI R8, 2              ; announce once while retrying this state
+    BEQ retry_delay
+    MOVI R8, 2
+    @set_u16 R4, 0xC710
+    JMP show_message
+boot_header:
+    @set_u16 R14, 12194      ; 165 Hz: boot header recognized
+    JAL chirp
+    JAL word
+    MOV R1, R14             ; declared entry
+    JAL word
+    MOV R8, R14             ; remaining record bytes
+    MOVI R12, 0             ; entry covered by loaded record?
+record:
+    CMPI R8, 0
+    BEQ complete
+    CMPI R8, 4
+    BLT invalid_image
+    SUBI R8, 4
+    JAL word
+    MOV R4, R14             ; destination
+    JAL word
+    MOV R10, R14            ; count
+    CMP R10, R8
+    BGT invalid_image
+    CMPI R10, 0
+    BEQ record
+    ; Accept low RAM below the active stack and the upper RAM bank.
+    @set_u16 R11, 0x7000
+    CMP R4, R11
+    BLT capacity
+    @set_u16 R11, 0xE000
+    CMP R4, R11
+    BLT invalid_image
+    MOVI R11, 0             ; 0 - base gives room up to 0x10000
+capacity:
+    SUB R11, R4
+    CMP R10, R11
+    BGT invalid_image
+    CMP R1, R4
+    BLT copy_record
+    MOV R11, R1
+    SUB R11, R4
+    CMP R11, R10
+    BGE copy_record
+    MOVI R12, 1
+copy_record:
+    SUB R8, R10
+copy:
+    JAL byte
+    STB R4
+    INC R4
+    DEC R10
+    CMPI R10, 0
+    BNE copy
+    JMP record
+invalid_image:
+    JMP drive_error
+complete:
+    CMPI R12, 1
+    BNE invalid_image
+    JAL drain
+    @set_u16 R5, SCREEN
+    MOVI R10, 12
+    MOVI R14, 0x20
+clear_prompt:
+    STB R5
+    INC R5
+    DEC R10
+    CMPI R10, 0
+    BNE clear_prompt
+    @set_u16 R5, FLAGS
+    MOVI R14, 7
+    STB R5
+    @set_u16 R14, 8130       ; 247.5 Hz: entry verified and ready
+    JAL chirp
+    PUSH R1
+handoff:
+    RET
+
+; R14 = half-period. The ROM owns the gate only for this pulse, so even
+; a drive that stalls during the next request leaves the speaker quiet.
+chirp:
+    @set_u16 R11, 0xD010
+    ST R11
+    ADDI R11, 2
+    MOVI R14, 1
+    STB R11
+    @set_u16 R10, 54000     ; three ticks per iteration, about 40 ms
+chirp_hold:
+    DEC R10
+    CMPI R10, 0
+    BNE chirp_hold
+    MOVI R14, 0
+    STB R11
+    RET
+
+drain:
+    CMPI R6, 0
+    BEQ drained
+    JAL byte
+    JMP drain
+drained:
+    RET
+word:
+    JAL byte
+    MOV R0, R14
+    SHLI R0, 8
+    JAL byte
+    OR R14, R0
+    RET
+byte:
+    CMPI R6, 0
+    BNE consume
+    MOVI R9, 0x52
+    JAL transmit
+    MOV R9, R5
+    SHRI R9, 8
+    JAL transmit
+    MOV R9, R5
+    JAL transmit
+    JAL receive
+    CMPI R14, 0
+    BEQ next_sector
+    JMP drive_error
+next_sector:
+    INC R5
+    @set_u16 R6, 256
+consume:
+    DEC R6
+    JMP receive
+
+transmit:
+    LDB R3
+    ANDI R14, 2
+    CMPI R14, 0
+    BEQ transmit
+    MOV R14, R9
+    STB R2
+    RET
+receive:
+    LDB R3
+    ANDI R14, 1
+    CMPI R14, 0
+    BEQ receive
+    LDB R2
+    RET
+
+.org PROMPT
+    .string "INSERT DISK "
+.org 0xC710
+    .string "NOT BOOTABLE"
+.org 0xC720
+    .ascii "MOSSBF"
+    .byte 1

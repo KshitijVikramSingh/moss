@@ -1,0 +1,152 @@
+; Monophonic keyboard. Keep the held note indices in press order.
+.entry start
+.const HELD 0x4000
+.const KEY_DATA 0xD003
+.const KEY_STATUS 0xD004
+.const PERIOD 0xD010
+.const GATE 0xD012
+.const PUTCHAR 0x0F03
+.macro address reg, value
+    LDHI reg, (value >> 8)
+    LDLO reg, (value & 0xFF)
+.endmacro
+.org 0x3400
+start:
+    @address R6, 0x8401      ; start the legend at the left edge
+    LDB R6
+    CMPI R14, 0
+    BEQ legend
+    MOVI R2, 10
+    JAL PUTCHAR
+legend:
+    @address R6, 0x8402      ; address of the space after the first letter
+    LDB R6
+    MOV R9, R14
+    SHLI R9, 5
+    @address R6, 0x8001
+    ADD R9, R6
+    MOV R10, R9              ; cell occupied by the current note marker
+    @address R8, caption
+print:
+    LDB R8
+    CMPI R14, 0
+    BEQ reset_notes
+    MOV R2, R14
+    JAL PUTCHAR
+    ADDI R8, 1
+    JMP print
+reset_notes:
+    MOVI R1, 0               ; number of held notes
+    JAL silence
+    JMP poll
+silence:
+    MOVI R14, 32
+    STB R10
+    @address R6, GATE
+    MOVI R14, 0
+    STB R6
+    RET
+poll:
+    @address R6, KEY_STATUS
+    LDB R6
+    ANDI R14, 1
+    CMPI R14, 0
+    BEQ poll
+    @address R6, KEY_DATA
+    LDB R6
+    MOV R3, R14
+    CMPI R3, 0xFF
+    BEQ reset_notes
+    CMPI R3, 0x29            ; Escape make
+    BNE identify
+    JAL silence
+    RET
+identify:
+    MOV R4, R3
+    ANDI R4, 0x7F
+    @address R6, keys
+    MOVI R5, 0
+find_note:
+    LDB R6
+    CMP R14, R4
+    BEQ found_note
+    ADDI R6, 1
+    ADDI R5, 1
+    CMPI R5, 8
+    BNE find_note
+    JMP poll
+found_note:
+    @address R6, HELD
+    MOVI R4, 0
+find_held:
+    CMP R4, R1
+    BEQ absent
+    LDB R6
+    CMP R14, R5
+    BEQ present
+    ADDI R6, 1
+    ADDI R4, 1
+    JMP find_held
+absent:
+    CMPI R3, 128
+    BGE poll                 ; stray release
+    MOV R14, R5
+    STB R6
+    ADDI R1, 1
+    JMP play
+present:
+    CMPI R3, 128
+    BGE remove_note
+    JMP poll                 ; duplicate make
+remove_note:
+    SUBI R1, 1
+    CMP R4, R1
+    BEQ resume_top
+compact:
+    MOV R8, R6
+    ADDI R8, 1
+    LDB R8
+    STB R6
+    MOV R6, R8
+    ADDI R4, 1
+    CMP R4, R1
+    BNE compact
+    JMP poll                 ; released a background note
+resume_top:
+    CMPI R1, 0
+    BNE top
+    JMP reset_notes
+top:
+    SUBI R6, 1
+    LDB R6
+    MOV R5, R14
+play:
+    MOVI R14, 32
+    STB R10
+    SHLI R5, 1               ; two cells per key and two bytes per period
+    MOV R10, R9
+    ADD R10, R5
+    MOVI R14, 0x0D           ; musical note in the character ROM
+    STB R10
+    @address R6, periods
+    ADD R6, R5
+    LD R6
+    @address R6, PERIOD
+    ST R6
+    ADDI R6, 2
+    MOVI R14, 1
+    STB R6
+    JMP poll
+keys:
+    .ascii "\x04\x16\x07\x09\x0A\x0B\x0D\x0E"
+periods:                     ; C4 D4 E4 F4 G4 A4 B4 C5
+    .word 7691
+    .word 6852
+    .word 6104
+    .word 5762
+    .word 5133
+    .word 4573
+    .word 4074
+    .word 3845
+caption:
+    .string "A S D F G H J K   ESC: QUIT\n"

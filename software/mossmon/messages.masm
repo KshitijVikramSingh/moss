@@ -1,0 +1,5 @@
+.org 0x2000 ; banner     
+.string "0xM0SS READY\n"
+
+.org 0x2014 ; help_text
+.string "Commands:\nC - Clear screen\nL - Load from disk\nJ xxxx - Jump\nD xxxx - Dump memory\nM xxxx yy - Modify byte\n? - Print help\n"

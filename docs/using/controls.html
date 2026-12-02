@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine and debugger controls — 0xM0SS Manual</title><link rel="stylesheet" href="../manual.css">
+<script defer src="../catalog.js"></script>
+<script defer src="../reader.js"></script>
+</head><body>
+<a data-manual-contents href="../index.html">Manual contents</a>
+<main>
+
+<h1>Machine and debugger controls</h1>
+<p>Click the screen to send keys to the guest. Open the debugger with ⌘D. Its title shows the machine state and capture time. The register and memory views show the captured state.</p><table><thead><tr><th scope="col">Machine menu</th><th scope="col">While running</th><th scope="col">While paused</th></tr></thead><tbody>
+<tr><td>Pause / Resume <kbd>⌘Enter</kbd></td><td>Pause execution.</td><td>Continue execution.</td></tr>
+<tr><td>Capture Snapshot / Step Instruction <kbd>⌘.</kbd></td><td>Capture the current state and open the debugger if needed. Execution continues.</td><td>With the debugger open, advance one machine tick and inspect the result.</td></tr>
+<tr><td>Reset <kbd>⌘R</kbd></td><td>Restart from ROM and run.</td><td>Restart from ROM and run.</td></tr>
+<tr><td>Reset and Pause <kbd>⌘⇧R</kbd></td><td>Restart and stop before the first ROM instruction.</td><td>Restart and stop before the first ROM instruction.</td></tr></tbody></table><p>Reset clears guest RAM and resets devices. The disk stays inserted. To load an application while keeping MOSSMON in RAM, insert its disk (⌘O) and use the <a href="../reference/monitor.html">monitor’s L command</a>.</p>
+<h2 id="windows">Windows and focus</h2><p>⌘⇧D docks or undocks the screen while the debugger is open. Click a register to inspect memory at that address. A fresh capture follows PC. Closing the debugger detaches it and returns a docked screen to its own window. Closing the standalone screen ends the connected VM and closes its debugger, including when the frontend attached to a named socket.</p>
+<p>Escape reaches the guest. ⌘Esc releases keyboard focus to the host. ⌘⇧M toggles host mute. Under Devices, UART 0 controls the drive connection and its inserted disk independently. UART 1 controls the terminal connection and file input. See <a href="../how-moss-works/serial.html#receive">Receive a byte on UART 1</a>.</p>
+<h2 id="manual">Keep the manual beside your work</h2>
+<p><strong>Help → 0xM0SS Manual</strong> opens a separate reader. Closing and reopening it during the same app session restores your place. 0xM0SS and Studio each keep their own reader. In 0xM0SS, open the debugger, capture a snapshot and choose <strong>Help → Look Up Instruction</strong> to jump to the opcode you captured. In Studio, <strong>Help → Look Up Directive → .word</strong> opens the directive’s row.</p>
+<p>The first breadcrumb opens the contents. The second opens that section of the contents. The page heading names your current topic. Use Back and Forward from the reader’s context menu, or ⌘[ and ⌘] with the reader focused, to retrace pages and anchor jumps.</p>
+</main>
+</body></html>
